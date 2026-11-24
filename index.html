@@ -1435,7 +1435,7 @@ function showMapMarker(location, type, x = location.x, y = location.y) {
 }
 
 function getMapLocationY(location) {
-  const europeZoomOffset = worldMap.classList.contains("world-map--europe") ? 12 : 0;
+  const europeZoomOffset = worldMap.classList.contains("world-map--europe") ? 50 : 0;
   return location.y + europeZoomOffset;
 }
 
