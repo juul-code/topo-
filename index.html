@@ -1434,6 +1434,11 @@ function showMapMarker(location, type, x = location.x, y = location.y) {
   mapMarkers.append(marker);
 }
 
+function getMapLocationY(location) {
+  const europeZoomOffset = worldMap.classList.contains("world-map--europe") ? 12 : 0;
+  return location.y + europeZoomOffset;
+}
+
 function chooseMapLocation(event) {
   if (roundQuestions[questionIndex]?.type !== "map" || answered) return;
 
@@ -1442,14 +1447,14 @@ function chooseMapLocation(event) {
   point.y = event.clientY;
   const mapPoint = point.matrixTransform(worldMap.getScreenCTM().inverse());
   const question = roundQuestions[questionIndex];
-  const distance = Math.hypot(mapPoint.x - question.x, mapPoint.y - question.y);
+  const distance = Math.hypot(mapPoint.x - question.x, mapPoint.y - getMapLocationY(question));
   const isCorrect = distance <= 24;
   answered = true;
   clearInterval(timerId);
   hintButton.disabled = true;
   showMapMarker(question, "choice", mapPoint.x, mapPoint.y);
   if (isCorrect) {
-    showMapMarker(question, "answer");
+    showMapMarker(question, "answer", question.x, getMapLocationY(question));
     correctAnswers += 1;
     streak += 1;
     bestStreak = Math.max(bestStreak, streak);
@@ -1459,7 +1464,7 @@ function chooseMapLocation(event) {
     feedback.textContent = `Goed gevonden! ${question.place} ligt hier. +${earned + timeBonus} punten`;
   } else {
     streak = 0;
-    showMapMarker(question, "answer");
+    showMapMarker(question, "answer", question.x, getMapLocationY(question));
     showResult(`Fout antwoord. De juiste plek is ${question.place}.`, true);
     return;
   }
