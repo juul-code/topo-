@@ -706,6 +706,7 @@ body { background: #f5f4ee; }
         <button class="button button-primary quiz-next" type="button" disabled>Volgende vraag <span aria-hidden="true">→</span></button>
       </div>
     </dialog>
+    <script src="map-locations.js"></script>
     <script>
 function vraag(question, correct, wrong, hint) {
   const answers = [correct, ...wrong];
@@ -1001,14 +1002,9 @@ questions["De wereld"].push(...extraCapitalQuestions.slice(0, 56).map(([country,
   );
 }));
 
-const mapWidth = 1043;
-const mapHeight = 681;
-const europeanCountries = new Set([
-  "België", "Denemarken", "Duitsland", "Finland", "Frankrijk", "Griekenland",
-  "Italië", "Nederland", "Noorwegen", "Oostenrijk", "Polen", "Portugal",
-  "Rusland", "Spanje", "Turkije", "Oekraïne", "Verenigd Koninkrijk", "Zweden",
-  "Zwitserland"
-]);
+const mapWidth = window.TOPO_MAP_DATA.width;
+const mapHeight = window.TOPO_MAP_DATA.height;
+const europeanCountries = new Set(window.TOPO_MAP_DATA.europeanCountries);
 const europeanCapitalPairs = [
   ["België", "Brussel"], ["Denemarken", "Kopenhagen"], ["Duitsland", "Berlijn"],
   ["Finland", "Helsinki"], ["Frankrijk", "Parijs"], ["Griekenland", "Athene"],
@@ -1087,6 +1083,21 @@ const mapLocations = [
     y: mapHeight / 2 - Math.sign(latitude) * yFactor * (mapHeight / 2),
     hint: `Dit is de hoofdstad van ${country}.`
   };
+});
+
+const MAP_ADJUSTMENTS_KEY = "topowereld-map-location-adjustments-v1";
+function readMapLocationAdjustments() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(MAP_ADJUSTMENTS_KEY) || "{}");
+    return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+  } catch (error) {
+    console.warn("Kaartaanpassingen konden niet worden gelezen.", error);
+    return {};
+  }
+}
+let mapLocationAdjustments = readMapLocationAdjustments();
+window.addEventListener("storage", (event) => {
+  if (event.key === MAP_ADJUSTMENTS_KEY) mapLocationAdjustments = readMapLocationAdjustments();
 });
 
 const CUSTOM_QUESTIONS_KEY = "topowereld-custom-questions-v1";
@@ -1434,9 +1445,13 @@ function showMapMarker(location, type, x = location.x, y = location.y) {
   mapMarkers.append(marker);
 }
 
+function getMapLocationX(location) {
+  return location.x + (Number(mapLocationAdjustments[location.country]?.x) || 0);
+}
+
 function getMapLocationY(location) {
-  const europeZoomOffset = worldMap.classList.contains("world-map--europe") ? -5 : 0;
-  return location.y + europeZoomOffset;
+  const europeZoomOffset = worldMap.classList.contains("world-map--europe") ? 12 : 0;
+  return location.y + (Number(mapLocationAdjustments[location.country]?.y) || 0) + europeZoomOffset;
 }
 
 function chooseMapLocation(event) {
@@ -1447,14 +1462,14 @@ function chooseMapLocation(event) {
   point.y = event.clientY;
   const mapPoint = point.matrixTransform(worldMap.getScreenCTM().inverse());
   const question = roundQuestions[questionIndex];
-  const distance = Math.hypot(mapPoint.x - question.x, mapPoint.y - getMapLocationY(question));
+  const distance = Math.hypot(mapPoint.x - getMapLocationX(question), mapPoint.y - getMapLocationY(question));
   const isCorrect = distance <= 24;
   answered = true;
   clearInterval(timerId);
   hintButton.disabled = true;
   showMapMarker(question, "choice", mapPoint.x, mapPoint.y);
   if (isCorrect) {
-    showMapMarker(question, "answer", question.x, getMapLocationY(question));
+    showMapMarker(question, "answer", getMapLocationX(question), getMapLocationY(question));
     correctAnswers += 1;
     streak += 1;
     bestStreak = Math.max(bestStreak, streak);
@@ -1464,7 +1479,7 @@ function chooseMapLocation(event) {
     feedback.textContent = `Goed gevonden! ${question.place} ligt hier. +${earned + timeBonus} punten`;
   } else {
     streak = 0;
-    showMapMarker(question, "answer", question.x, getMapLocationY(question));
+    showMapMarker(question, "answer", getMapLocationX(question), getMapLocationY(question));
     showResult(`Fout antwoord. De juiste plek is ${question.place}.`, true);
     return;
   }
