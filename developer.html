@@ -50,6 +50,13 @@
     .inline-filter select { min-width:145px; }
     .reset-area { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; }
     .reset-area p { margin:4px 0 0; color:var(--muted); font-size:12px; }
+    .map-preview { width:100%; aspect-ratio:1043 / 681; overflow:hidden; border:1px solid var(--line); border-radius:12px; background:#a9dce1; }
+    .map-preview svg { display:block; width:100%; height:100%; }
+    .map-preview circle { fill:#23734d; stroke:#fff; stroke-width:4; filter:drop-shadow(0 1px 3px #18332188); }
+    .slider-control { display:grid; gap:8px; }
+    .slider-label { display:flex; justify-content:space-between; gap:12px; }
+    input[type="range"] { min-height:24px; padding:0; accent-color:var(--green); }
+    .map-status { min-height:20px; margin:4px 0 0; color:var(--green); font-size:12px; }
     @media (max-width:700px) {
       header { padding:20px 18px; }
       main { width:calc(100% - 22px); margin-top:22px; }
@@ -109,6 +116,24 @@
       <div class="buttons"><button class="danger" id="reset-questions" type="button">Alle eigen vragen verwijderen</button></div>
     </section>
 
+    <section class="panel" aria-labelledby="map-calibration-title">
+      <div class="panel-heading"><div><h2 id="map-calibration-title">Kaartlocaties afstellen</h2><p class="subtle">Kies een land en verschuif de markering met de X- en Y-schuifregelaars. Je ziet de plek direct op de kaart.</p></div></div>
+      <div class="field-grid">
+        <label>Gebied<select id="map-calibration-area"><option>Europa</option><option>De wereld</option></select></label>
+        <label>Land<select id="map-calibration-country"></select></label>
+        <div class="full map-preview">
+          <svg id="map-calibration-preview" viewBox="0 0 1043 681" role="img" aria-label="Kaartvoorbeeld met de gekozen markering">
+            <image href="assets/wereldkaart.png" x="0" y="0" width="1043" height="681" preserveAspectRatio="none"></image>
+            <circle id="map-calibration-marker" cx="0" cy="0" r="12"></circle>
+          </svg>
+        </div>
+        <label class="slider-control"><span class="slider-label"><span>X-correctie (links/rechts)</span><output id="map-calibration-x-value">0</output></span><input id="map-calibration-x" type="range" min="-120" max="120" step="1" value="0"></label>
+        <label class="slider-control"><span class="slider-label"><span>Y-correctie (omhoog/omlaag)</span><output id="map-calibration-y-value">0</output></span><input id="map-calibration-y" type="range" min="-120" max="120" step="1" value="0"></label>
+        <p class="map-status full" id="map-calibration-status" aria-live="polite"></p>
+      </div>
+      <div class="buttons"><button type="button" id="reset-map-country">Dit land terugzetten</button><button type="button" class="danger" id="reset-map-all">Alle kaartaanpassingen wissen</button></div>
+    </section>
+
     <section class="panel" aria-labelledby="leaderboard-title">
       <div class="panel-heading"><div><h2 id="leaderboard-title">Leaderboard aanpassen</h2><p class="subtle">Pas namen, gebieden en punten aan. De quizrecords worden daarna bijgewerkt.</p></div><label class="inline-filter">Gebied<select id="leaderboard-filter"><option value="all">Alle gebieden</option><option>Nederland</option><option>Europa</option><option>De wereld</option></select></label></div>
       <div class="list" id="leaderboard-list"></div>
@@ -128,11 +153,13 @@
     </section>
     </div>
   </main>
+  <script src="map-locations.js"></script>
   <script>
     const QUESTION_KEY = "topowereld-custom-questions-v1";
     const LEADERBOARD_KEY = "topowereld-leaderboard-v1";
     const RECORDS_KEY = "topowereld-records-v1";
     const ADMIN_CREDENTIAL_KEY = "topowereld-admin-credential-v1";
+    const MAP_ADJUSTMENTS_KEY = "topowereld-map-location-adjustments-v1";
     const PBKDF2_ITERATIONS = 600000;
     const LIMITS = { Nederland: 354, Europa: 300, "De wereld": 146 };
     const notice = document.querySelector("#notice");
@@ -148,10 +175,95 @@
     const loginForm = document.querySelector("#login-form");
     const authTitle = document.querySelector("#auth-title");
     const authDescription = document.querySelector("#auth-description");
+    const mapCalibrationArea = document.querySelector("#map-calibration-area");
+    const mapCalibrationCountry = document.querySelector("#map-calibration-country");
+    const mapCalibrationPreview = document.querySelector("#map-calibration-preview");
+    const mapCalibrationMarker = document.querySelector("#map-calibration-marker");
+    const mapCalibrationX = document.querySelector("#map-calibration-x");
+    const mapCalibrationY = document.querySelector("#map-calibration-y");
+    const mapCalibrationXValue = document.querySelector("#map-calibration-x-value");
+    const mapCalibrationYValue = document.querySelector("#map-calibration-y-value");
+    const mapCalibrationStatus = document.querySelector("#map-calibration-status");
     let questions = readArray(QUESTION_KEY);
     let scores = readArray(LEADERBOARD_KEY).map((entry) => ({ ...entry, id: entry.id || makeId() }));
+    let mapAdjustments = readMapCalibrationAdjustments();
     let editingId = null;
     let unlocked = false;
+
+    function readMapCalibrationAdjustments() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(MAP_ADJUSTMENTS_KEY) || "{}");
+        return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+      } catch { return {}; }
+    }
+    function selectedMapLocation() {
+      return window.TOPO_MAP_DATA.locations.find((location) => location.country === mapCalibrationCountry.value);
+    }
+    function renderMapCalibrationCountries() {
+      const currentCountry = mapCalibrationCountry.value;
+      const countries = mapCalibrationArea.value === "Europa"
+        ? window.TOPO_MAP_DATA.locations.filter((location) => window.TOPO_MAP_DATA.europeanCountries.includes(location.country))
+        : window.TOPO_MAP_DATA.locations;
+      mapCalibrationCountry.replaceChildren();
+      countries.forEach((location) => {
+        const option = document.createElement("option");
+        option.value = location.country;
+        option.textContent = `${location.country} — ${location.place}`;
+        mapCalibrationCountry.append(option);
+      });
+      if (countries.some((location) => location.country === currentCountry)) mapCalibrationCountry.value = currentCountry;
+      renderMapCalibration();
+    }
+    function renderMapCalibration() {
+      const location = selectedMapLocation();
+      if (!location) return;
+      const adjustment = mapAdjustments[location.country] || {};
+      const x = Number(adjustment.x) || 0;
+      const y = Number(adjustment.y) || 0;
+      mapCalibrationX.value = x;
+      mapCalibrationY.value = y;
+      mapCalibrationXValue.value = `${x > 0 ? "+" : ""}${x}`;
+      mapCalibrationYValue.value = `${y > 0 ? "+" : ""}${y}`;
+      mapCalibrationPreview.setAttribute("viewBox", mapCalibrationArea.value === "Europa" ? "420 20 330 320" : "0 0 1043 681");
+      mapCalibrationMarker.setAttribute("cx", location.x + x);
+      mapCalibrationMarker.setAttribute("cy", location.y + y + (mapCalibrationArea.value === "Europa" ? 12 : 0));
+      mapCalibrationStatus.textContent = `Markering: ${location.place} (${Math.round(location.x + x)}, ${Math.round(location.y + y)}).`; 
+    }
+    function saveMapCalibration() {
+      const location = selectedMapLocation();
+      if (!location) return;
+      const x = Number(mapCalibrationX.value);
+      const y = Number(mapCalibrationY.value);
+      if (x === 0 && y === 0) delete mapAdjustments[location.country];
+      else mapAdjustments[location.country] = { x, y };
+      try {
+        localStorage.setItem(MAP_ADJUSTMENTS_KEY, JSON.stringify(mapAdjustments));
+        renderMapCalibration();
+        mapCalibrationStatus.textContent = `Aanpassing voor ${location.country} opgeslagen.`;
+      } catch {
+        mapCalibrationStatus.textContent = "Opslaan lukte niet. Controleer de browseropslag.";
+      }
+    }
+    mapCalibrationArea.addEventListener("change", renderMapCalibrationCountries);
+    mapCalibrationCountry.addEventListener("change", renderMapCalibration);
+    mapCalibrationX.addEventListener("input", saveMapCalibration);
+    mapCalibrationY.addEventListener("input", saveMapCalibration);
+    document.querySelector("#reset-map-country").addEventListener("click", () => {
+      const location = selectedMapLocation();
+      if (!location) return;
+      delete mapAdjustments[location.country];
+      try { localStorage.setItem(MAP_ADJUSTMENTS_KEY, JSON.stringify(mapAdjustments)); } catch {}
+      renderMapCalibration();
+      mapCalibrationStatus.textContent = `${location.country} teruggezet naar de standaardplek.`;
+    });
+    document.querySelector("#reset-map-all").addEventListener("click", () => {
+      if (!confirm("Alle handmatige kaartaanpassingen wissen?")) return;
+      mapAdjustments = {};
+      try { localStorage.removeItem(MAP_ADJUSTMENTS_KEY); } catch {}
+      renderMapCalibration();
+      mapCalibrationStatus.textContent = "Alle kaartaanpassingen zijn gewist.";
+    });
+    renderMapCalibrationCountries();
 
     function readCredential() {
       try { return JSON.parse(localStorage.getItem(ADMIN_CREDENTIAL_KEY) || "null"); }
@@ -467,6 +579,7 @@
     window.addEventListener("storage", (event) => {
       if (event.key === QUESTION_KEY) { questions = readArray(QUESTION_KEY); renderQuestions(); }
       if (event.key === LEADERBOARD_KEY) { scores = readArray(LEADERBOARD_KEY); renderScores(); }
+      if (event.key === MAP_ADJUSTMENTS_KEY) { mapAdjustments = readMapCalibrationAdjustments(); renderMapCalibration(); }
     });
     renderQuestions();
     renderScores();
