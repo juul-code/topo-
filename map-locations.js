@@ -73,9 +73,12 @@ window.attachTopoMapZoom = (svg, { zoomIn, zoomOut, reset }) => {
 
   const readViewBox = (value = svg.getAttribute("viewBox")) => value.trim().split(/[ ,]+/).map(Number);
   const writeViewBox = (box) => svg.setAttribute("viewBox", box.map((part) => Number(part.toFixed(2))).join(" "));
+  const getScale = () => window.TOPO_MAP_DATA.height / readViewBox()[3];
+  const notifyZoom = () => svg.dispatchEvent(new CustomEvent("topomapzoom", { detail: { scale: getScale() } }));
   const setBase = (value) => {
     baseViewBox = value;
     svg.setAttribute("viewBox", value);
+    notifyZoom();
   };
   const screenPointToMap = (clientX, clientY, inverse = svg.getScreenCTM().inverse()) => {
     const point = svg.createSVGPoint();
@@ -94,6 +97,7 @@ window.attachTopoMapZoom = (svg, { zoomIn, zoomOut, reset }) => {
     const relativeX = (focal.x - box[0]) / box[2];
     const relativeY = (focal.y - box[1]) / box[3];
     writeViewBox([focal.x - width * relativeX, focal.y - height * relativeY, width, height]);
+    notifyZoom();
   };
 
   zoomIn?.addEventListener("click", () => zoom(1.5));
@@ -132,5 +136,5 @@ window.attachTopoMapZoom = (svg, { zoomIn, zoomOut, reset }) => {
   };
   svg.addEventListener("pointerup", endDrag);
   svg.addEventListener("pointercancel", endDrag);
-  return { setBase };
+  return { setBase, getScale };
 };
