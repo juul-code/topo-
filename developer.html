@@ -201,6 +201,12 @@
     const mapCalibrationXValue = document.querySelector("#map-calibration-x-value");
     const mapCalibrationYValue = document.querySelector("#map-calibration-y-value");
     const mapCalibrationStatus = document.querySelector("#map-calibration-status");
+    function resizeCalibrationMarker() {
+      const scale = mapCalibrationZoom.getScale();
+      mapCalibrationMarker.setAttribute("r", Math.max(3, 12 / scale));
+      mapCalibrationMarker.style.strokeWidth = `${Math.max(1, 4 / scale)}`;
+    }
+    mapCalibrationPreview.addEventListener("topomapzoom", resizeCalibrationMarker);
     let questions = readArray(QUESTION_KEY);
     let scores = readArray(LEADERBOARD_KEY).map((entry) => ({ ...entry, id: entry.id || makeId() }));
     let mapAdjustments = readMapCalibrationAdjustments();
@@ -244,6 +250,7 @@
       mapCalibrationYValue.value = `${y > 0 ? "+" : ""}${y}`;
       mapCalibrationMarker.setAttribute("cx", location.x + x);
       mapCalibrationMarker.setAttribute("cy", location.y + y + (mapCalibrationArea.value === "Europa" ? 12 : 0));
+      resizeCalibrationMarker();
       mapCalibrationStatus.textContent = `Markering: ${location.place} (${Math.round(location.x + x)}, ${Math.round(location.y + y)}).`; 
     }
     function saveMapCalibration() {
