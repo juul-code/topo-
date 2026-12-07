@@ -4,6 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <script>
+    try {
+      const currentUrl = new URL(window.location.href);
+      let removedSensitiveParameter = false;
+      for (const key of [...currentUrl.searchParams.keys()]) {
+        if (["password", "confirm", "current"].includes(key.toLowerCase())) {
+          currentUrl.searchParams.delete(key);
+          removedSensitiveParameter = true;
+        }
+      }
+      if (removedSensitiveParameter) {
+        history.replaceState(null, "", `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`);
+      }
+    } catch { /* Keep the page usable if browser history cannot be changed. */ }
+  </script>
   <title>Beheer | TopoWereld</title>
   <style>
     :root { color-scheme: light; --green:#315c3e; --ink:#26372d; --muted:#718076; --line:#e1e8de; --paper:#f5f7f1; --white:#fff; }
@@ -87,12 +103,12 @@
     <section class="panel auth-box" id="auth-panel" aria-labelledby="auth-title">
       <h2 id="auth-title">Beheerwachtwoord instellen</h2>
       <p class="subtle" id="auth-description">Kies een wachtwoord van minimaal 10 tekens. Het wachtwoord wordt niet opgeslagen; alleen een gezouten hash wordt bewaard.</p>
-      <form id="setup-form">
+      <form id="setup-form" method="post" onsubmit="return false;">
         <label>Nieuw wachtwoord<input name="password" type="password" minlength="10" autocomplete="new-password" required></label>
         <label>Herhaal wachtwoord<input name="confirm" type="password" minlength="10" autocomplete="new-password" required></label>
         <button class="primary" type="submit">Wachtwoord instellen</button>
       </form>
-      <form id="login-form" hidden>
+      <form id="login-form" method="post" onsubmit="return false;" hidden>
         <label>Beheerwachtwoord<input name="password" type="password" autocomplete="current-password" required></label>
         <button class="primary" type="submit">Inloggen</button>
       </form>
@@ -103,7 +119,7 @@
 
     <section class="panel" aria-labelledby="question-title">
       <div class="panel-heading"><div><h2 id="question-title">Vraag maken</h2><p class="subtle">Een eigen vraag vervangt automatisch een gegenereerde herformulering; de quiz houdt 400 items per gebied.</p></div><button type="button" class="lock-button" id="lock-button">Vergrendelen</button></div>
-      <form id="question-form">
+      <form id="question-form" method="post" onsubmit="return false;">
         <div class="field-grid">
           <label>Gebied<select name="area" required><option>Nederland</option><option>Europa</option><option>De wereld</option></select></label>
           <label class="full">Vraag<textarea name="question" maxlength="240" required placeholder="Bijvoorbeeld: Wat is de hoofdstad van ...?"></textarea></label>
@@ -154,7 +170,7 @@
     <section class="panel" aria-labelledby="password-change-title">
       <h2 id="password-change-title">Wachtwoord veranderen</h2>
       <p class="subtle">Bevestig je huidige wachtwoord en kies daarna een nieuw wachtwoord van minimaal 10 tekens.</p>
-      <form id="change-password-form">
+      <form id="change-password-form" method="post" onsubmit="return false;">
         <div class="field-grid">
           <label>Huidig wachtwoord<input name="current" type="password" autocomplete="current-password" required></label>
           <label>Nieuw wachtwoord<input name="password" type="password" minlength="10" autocomplete="new-password" required></label>
