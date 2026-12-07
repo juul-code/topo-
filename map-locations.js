@@ -67,3 +67,70 @@ window.TOPO_MAP_DATA = (() => {
   return { width, height, europeanCountries, locations };
 })();
 
+window.attachTopoMapZoom = (svg, { zoomIn, zoomOut, reset }) => {
+  let baseViewBox = svg.getAttribute("viewBox");
+  let drag = null;
+
+  const readViewBox = (value = svg.getAttribute("viewBox")) => value.trim().split(/[ ,]+/).map(Number);
+  const writeViewBox = (box) => svg.setAttribute("viewBox", box.map((part) => Number(part.toFixed(2))).join(" "));
+  const setBase = (value) => {
+    baseViewBox = value;
+    svg.setAttribute("viewBox", value);
+  };
+  const screenPointToMap = (clientX, clientY, inverse = svg.getScreenCTM().inverse()) => {
+    const point = svg.createSVGPoint();
+    point.x = clientX;
+    point.y = clientY;
+    return point.matrixTransform(inverse);
+  };
+  const zoom = (factor, clientX, clientY) => {
+    const box = readViewBox();
+    const base = readViewBox(baseViewBox);
+    const focal = clientX == null
+      ? { x: box[0] + box[2] / 2, y: box[1] + box[3] / 2 }
+      : screenPointToMap(clientX, clientY);
+    const width = Math.max(base[2] / 8, Math.min(base[2], box[2] / factor));
+    const height = Math.max(base[3] / 8, Math.min(base[3], box[3] / factor));
+    const relativeX = (focal.x - box[0]) / box[2];
+    const relativeY = (focal.y - box[1]) / box[3];
+    writeViewBox([focal.x - width * relativeX, focal.y - height * relativeY, width, height]);
+  };
+
+  zoomIn?.addEventListener("click", () => zoom(1.5));
+  zoomOut?.addEventListener("click", () => zoom(1 / 1.5));
+  reset?.addEventListener("click", () => setBase(baseViewBox));
+  svg.addEventListener("wheel", (event) => {
+    event.preventDefault();
+    zoom(event.deltaY < 0 ? 1.2 : 1 / 1.2, event.clientX, event.clientY);
+  }, { passive: false });
+  svg.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    drag = {
+      pointerId: event.pointerId,
+      start: screenPointToMap(event.clientX, event.clientY),
+      inverse: svg.getScreenCTM().inverse(),
+      box: readViewBox(),
+      moved: false
+    };
+    svg.setPointerCapture(event.pointerId);
+  });
+  svg.addEventListener("pointermove", (event) => {
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const point = screenPointToMap(event.clientX, event.clientY, drag.inverse);
+    const dx = point.x - drag.start.x;
+    const dy = point.y - drag.start.y;
+    if (Math.hypot(dx, dy) > 3) drag.moved = true;
+    if (drag.moved) writeViewBox([drag.box[0] - dx, drag.box[1] - dy, drag.box[2], drag.box[3]]);
+  });
+  const endDrag = (event) => {
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (drag.moved) {
+      svg.dataset.suppressMapClick = "true";
+      window.setTimeout(() => delete svg.dataset.suppressMapClick, 120);
+    }
+    drag = null;
+  };
+  svg.addEventListener("pointerup", endDrag);
+  svg.addEventListener("pointercancel", endDrag);
+  return { setBase };
+};
