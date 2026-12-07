@@ -1197,6 +1197,14 @@ const mapZoom = window.attachTopoMapZoom(worldMap, {
 });
 const mapMarkers = document.querySelector(".map-feedback-markers");
 const aimingBow = document.querySelector(".aiming-bow");
+function resizeAnswerMapMarkers() {
+  const scale = mapZoom.getScale();
+  mapMarkers.querySelectorAll(".map-feedback-marker--answer").forEach((marker) => {
+    marker.setAttribute("r", Math.max(3, 12 / scale));
+    marker.style.strokeWidth = `${Math.max(1, 3 / scale)}`;
+  });
+}
+worldMap.addEventListener("topomapzoom", resizeAnswerMapMarkers);
 let activeArea = "Nederland";
 let roundQuestions = [];
 let questionIndex = 0;
@@ -1452,7 +1460,9 @@ function showMapMarker(location, type, x = location.x, y = location.y) {
   const marker = document.createElementNS("http://www.w3.org/2000/svg", "circle");
   marker.setAttribute("cx", x);
   marker.setAttribute("cy", y);
-  marker.setAttribute("r", type === "answer" ? "12" : "9");
+  const scale = mapZoom.getScale();
+  marker.setAttribute("r", type === "answer" ? Math.max(3, 12 / scale) : "9");
+  if (type === "answer") marker.style.strokeWidth = `${Math.max(1, 3 / scale)}`;
   marker.setAttribute("class", `map-feedback-marker map-feedback-marker--${type}`);
   marker.setAttribute("aria-label", type === "answer" ? `Juiste plek: ${location.place}` : "Jouw keuze");
   mapMarkers.append(marker);
