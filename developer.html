@@ -277,8 +277,10 @@
     }
     mapCalibrationArea.addEventListener("change", renderMapCalibrationCountries);
     mapCalibrationCountry.addEventListener("change", renderMapCalibration);
-    mapCalibrationX.addEventListener("input", saveMapCalibration);
-    mapCalibrationY.addEventListener("input", saveMapCalibration);
+    mapCalibrationX.addEventListener("input", renderMapCalibration);
+    mapCalibrationY.addEventListener("input", renderMapCalibration);
+    mapCalibrationX.addEventListener("change", saveMapCalibration);
+    mapCalibrationY.addEventListener("change", saveMapCalibration);
     document.querySelector("#reset-map-country").addEventListener("click", () => {
       const location = selectedMapLocation();
       if (!location) return;
