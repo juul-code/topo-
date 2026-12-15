@@ -37,8 +37,9 @@ function shuffle<T>(items: T[]): T[] {
   return copy;
 }
 
-function publicQuestion(question: QuizQuestion | undefined) {
+function publicQuestion(question: QuizQuestion | undefined, area: string) {
   if (!question) return null;
+  const europeOffset = area === "Europa" && question.kind === "map" ? 12 : 0;
   return {
     id: question.id,
     type: question.kind === "map" ? "map" : "archery",
@@ -48,7 +49,7 @@ function publicQuestion(question: QuizQuestion | undefined) {
     country: question.country,
     place: question.place,
     x: question.map_x,
-    y: question.map_y,
+    y: question.map_y == null ? null : question.map_y + europeOffset,
   };
 }
 
@@ -102,7 +103,7 @@ Deno.serve(async (req: Request) => {
         area,
         total: deck.length,
         questionIndex: 0,
-        question: publicQuestion(deck[0]),
+        question: publicQuestion(deck[0], area),
       });
     }
 
@@ -139,7 +140,8 @@ Deno.serve(async (req: Request) => {
         if (!Number.isFinite(x) || !Number.isFinite(y) || x < -1000 || x > 2000 || y < -1000 || y > 2000) {
           isCorrect = false;
         } else {
-          distance = Math.hypot(x - Number(question.map_x), y - Number(question.map_y));
+          const expectedY = Number(question.map_y) + (session.area === "Europa" ? 12 : 0);
+          distance = Math.hypot(x - Number(question.map_x), y - expectedY);
           isCorrect = isCorrect && distance <= 24;
         }
       }
@@ -195,9 +197,9 @@ Deno.serve(async (req: Request) => {
           : question.answers[question.correct_index ?? 0],
         correctIndex: question.correct_index,
         correctX: question.map_x,
-        correctY: question.map_y,
+        correctY: question.map_y == null ? null : question.map_y + (session.area === "Europa" ? 12 : 0),
         nextIndex,
-        nextQuestion: finished ? null : publicQuestion(deck[nextIndex]),
+        nextQuestion: finished ? null : publicQuestion(deck[nextIndex], session.area),
       });
     }
 
