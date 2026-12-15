@@ -97,22 +97,18 @@
   <main>
     <p class="subtle">TOPOWERELD · BEHEER</p>
     <h1>Developer-paneel</h1>
-    <p class="intro">Beheer je eigen vragen en de lokale scores. Alles wordt bewaard in deze browser.</p>
+    <p class="intro">Log in met je Supabase-account om vragen, kaartlocaties en het gedeelde leaderboard te beheren. Wijzigingen worden op de server opgeslagen.</p>
     <div class="notice" id="notice" aria-live="polite"></div>
 
     <section class="panel auth-box" id="auth-panel" aria-labelledby="auth-title">
-      <h2 id="auth-title">Beheerwachtwoord instellen</h2>
-      <p class="subtle" id="auth-description">Kies een wachtwoord van minimaal 10 tekens. Het wachtwoord wordt niet opgeslagen; alleen een gezouten hash wordt bewaard.</p>
-      <form id="setup-form" method="post" onsubmit="return false;">
-        <label>Nieuw wachtwoord<input name="password" type="password" minlength="10" autocomplete="new-password" required></label>
-        <label>Herhaal wachtwoord<input name="confirm" type="password" minlength="10" autocomplete="new-password" required></label>
-        <button class="primary" type="submit">Wachtwoord instellen</button>
-      </form>
-      <form id="login-form" method="post" onsubmit="return false;" hidden>
-        <label>Beheerwachtwoord<input name="password" type="password" autocomplete="current-password" required></label>
+      <h2 id="auth-title">Inloggen bij beheer</h2>
+      <p class="subtle" id="auth-description">Gebruik je Supabase-account. Alleen het ingestelde beheeraccount krijgt toegang.</p>
+      <form id="login-form" method="post" onsubmit="return false;">
+        <label>E-mailadres<input name="email" type="email" value="julian.d@mkcdeamstel.nl" autocomplete="username" required></label>
+        <label>Wachtwoord<input name="password" type="password" autocomplete="current-password" required></label>
         <button class="primary" type="submit">Inloggen</button>
       </form>
-      <p class="security-note">Het wachtwoord wordt lokaal gecontroleerd met PBKDF2-SHA-256, een unieke salt en 600.000 rondes. De wachtwoordtekst zelf wordt niet bewaard. Vragen en scores staan wel leesbaar in de browseropslag. Omdat dit een statische pagina is, kan iemand met toegang tot de bestanden of ontwikkelaarstools de toegangsdrempel omzeilen; voor echte toegangsbeveiliging is een server nodig.</p>
+      <p class="security-note">Je wachtwoord wordt rechtstreeks door Supabase Auth gecontroleerd. Het wordt niet opgeslagen in deze website. Je kunt je wachtwoord opnieuw instellen via Supabase als dat nodig is.</p>
     </section>
 
     <div id="admin-content" hidden>
@@ -167,28 +163,16 @@
       <div class="list" id="leaderboard-list"></div>
       <div class="buttons"><button class="danger" id="reset-leaderboard" type="button">Leaderboard en records resetten</button></div>
     </section>
-    <section class="panel" aria-labelledby="password-change-title">
-      <h2 id="password-change-title">Wachtwoord veranderen</h2>
-      <p class="subtle">Bevestig je huidige wachtwoord en kies daarna een nieuw wachtwoord van minimaal 10 tekens.</p>
-      <form id="change-password-form" method="post" onsubmit="return false;">
-        <div class="field-grid">
-          <label>Huidig wachtwoord<input name="current" type="password" autocomplete="current-password" required></label>
-          <label>Nieuw wachtwoord<input name="password" type="password" minlength="10" autocomplete="new-password" required></label>
-          <label>Herhaal nieuw wachtwoord<input name="confirm" type="password" minlength="10" autocomplete="new-password" required></label>
-        </div>
-        <div class="buttons"><button class="primary" type="submit">Nieuw wachtwoord opslaan</button></div>
-      </form>
-    </section>
+    
     </div>
   </main>
   <script src="map-locations.js"></script>
   <script>
     const QUESTION_KEY = "topowereld-custom-questions-v1";
     const LEADERBOARD_KEY = "topowereld-leaderboard-v1";
-    const RECORDS_KEY = "topowereld-records-v1";
-    const ADMIN_CREDENTIAL_KEY = "topowereld-admin-credential-v1";
     const MAP_ADJUSTMENTS_KEY = "topowereld-map-location-adjustments-v1";
-    const PBKDF2_ITERATIONS = 600000;
+    const SUPABASE_URL = "https://nrrtsohocymezcjjxmuu.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_qgefxjD7VPCrckWDc40KRw_kEQfYe1t";
     const LIMITS = { Nederland: 354, Europa: 300, "De wereld": 146 };
     const notice = document.querySelector("#notice");
     const questionForm = document.querySelector("#question-form");
@@ -199,7 +183,6 @@
     const cancelEdit = document.querySelector("#cancel-edit");
     const authPanel = document.querySelector("#auth-panel");
     const adminContent = document.querySelector("#admin-content");
-    const setupForm = document.querySelector("#setup-form");
     const loginForm = document.querySelector("#login-form");
     const authTitle = document.querySelector("#auth-title");
     const authDescription = document.querySelector("#auth-description");
@@ -223,8 +206,10 @@
       mapCalibrationMarker.style.strokeWidth = `${Math.max(1, 4 / scale)}`;
     }
     mapCalibrationPreview.addEventListener("topomapzoom", resizeCalibrationMarker);
-    let questions = readArray(QUESTION_KEY);
-    let scores = readArray(LEADERBOARD_KEY).map((entry) => ({ ...entry, id: entry.id || makeId() }));
+    const legacyQuestions = readArray(QUESTION_KEY);
+    let questions = [];
+    let scores = [];
+    let adminAccessToken = null;
     let mapAdjustments = readMapCalibrationAdjustments();
     let editingId = null;
     let unlocked = false;
@@ -269,145 +254,171 @@
       resizeCalibrationMarker();
       mapCalibrationStatus.textContent = `Markering: ${location.place} (${Math.round(location.x + x)}, ${Math.round(location.y + y)}).`; 
     }
-    function saveMapCalibration() {
+    async function saveMapCalibration() {
       const location = selectedMapLocation();
       if (!location) return;
       const x = Number(mapCalibrationX.value);
       const y = Number(mapCalibrationY.value);
       if (x === 0 && y === 0) delete mapAdjustments[location.country];
       else mapAdjustments[location.country] = { x, y };
+      renderMapCalibration();
       try {
-        localStorage.setItem(MAP_ADJUSTMENTS_KEY, JSON.stringify(mapAdjustments));
-        renderMapCalibration();
-        mapCalibrationStatus.textContent = `Aanpassing voor ${location.country} opgeslagen.`;
-      } catch {
-        mapCalibrationStatus.textContent = "Opslaan lukte niet. Controleer de browseropslag.";
+        const rows = await adminRequest(`topo_questions?select=id&kind=eq.map&country=eq.${encodeURIComponent(location.country)}`);
+        for (const row of rows || []) {
+          await adminRequest(`topo_questions?id=eq.${row.id}`, {
+            method: "PATCH",
+            body: JSON.stringify({ map_x: location.x + x, map_y: location.y + y })
+          });
+        }
+        mapCalibrationStatus.textContent = `Aanpassing voor ${location.country} opgeslagen op de server.`;
+      } catch (error) {
+        mapCalibrationStatus.textContent = error.message || "Opslaan van de kaartlocatie is niet gelukt.";
       }
     }
     mapCalibrationArea.addEventListener("change", renderMapCalibrationCountries);
     mapCalibrationCountry.addEventListener("change", renderMapCalibration);
-    mapCalibrationX.addEventListener("input", saveMapCalibration);
-    mapCalibrationY.addEventListener("input", saveMapCalibration);
+    mapCalibrationX.addEventListener("input", renderMapCalibration);
+    mapCalibrationY.addEventListener("input", renderMapCalibration);
+    mapCalibrationX.addEventListener("change", saveMapCalibration);
+    mapCalibrationY.addEventListener("change", saveMapCalibration);
     document.querySelector("#reset-map-country").addEventListener("click", () => {
       const location = selectedMapLocation();
       if (!location) return;
       delete mapAdjustments[location.country];
-      try { localStorage.setItem(MAP_ADJUSTMENTS_KEY, JSON.stringify(mapAdjustments)); } catch {}
-      renderMapCalibration();
-      mapCalibrationStatus.textContent = `${location.country} teruggezet naar de standaardplek.`;
+      mapCalibrationX.value = "0";
+      mapCalibrationY.value = "0";
+      saveMapCalibration();
     });
-    document.querySelector("#reset-map-all").addEventListener("click", () => {
+    document.querySelector("#reset-map-all").addEventListener("click", async () => {
       if (!confirm("Alle handmatige kaartaanpassingen wissen?")) return;
       mapAdjustments = {};
-      try { localStorage.removeItem(MAP_ADJUSTMENTS_KEY); } catch {}
       renderMapCalibration();
-      mapCalibrationStatus.textContent = "Alle kaartaanpassingen zijn gewist.";
+      try {
+        for (const location of window.TOPO_MAP_DATA.locations) {
+          const rows = await adminRequest(`topo_questions?select=id&kind=eq.map&country=eq.${encodeURIComponent(location.country)}`);
+          for (const row of rows || []) {
+            await adminRequest(`topo_questions?id=eq.${row.id}`, {
+              method: "PATCH", body: JSON.stringify({ map_x: location.x, map_y: location.y })
+            });
+          }
+        }
+        mapCalibrationStatus.textContent = "Alle kaartaanpassingen zijn teruggezet.";
+      } catch (error) {
+        mapCalibrationStatus.textContent = error.message || "Terugzetten is niet gelukt.";
+      }
     });
     renderMapCalibrationCountries();
 
-    function readCredential() {
-      try { return JSON.parse(localStorage.getItem(ADMIN_CREDENTIAL_KEY) || "null"); }
-      catch { return null; }
+    async function adminRequest(path, options = {}) {
+      if (!adminAccessToken) throw new Error("Log eerst in.");
+      const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+        ...options,
+        headers: {
+          apikey: SUPABASE_KEY,
+          Authorization: `Bearer ${adminAccessToken}`,
+          "Content-Type": "application/json",
+          ...(options.headers || {})
+        }
+      });
+      const raw = await response.text();
+      if (!response.ok) {
+        let detail = raw;
+        try { detail = JSON.parse(raw).message || JSON.parse(raw).details || raw; } catch {}
+        throw new Error(detail || `Supabase fout (${response.status})`);
+      }
+      return raw ? JSON.parse(raw) : null;
     }
-    function toBase64(bytes) {
-      let binary = "";
-      bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
-      return btoa(binary);
-    }
-    function fromBase64(value) {
-      return Uint8Array.from(atob(value), (character) => character.charCodeAt(0));
-    }
-    async function hashPassword(password, salt, iterations = PBKDF2_ITERATIONS) {
-      const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
-      const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations, hash: "SHA-256" }, key, 256);
-      return new Uint8Array(bits);
-    }
-    async function storeCredential(password) {
-      if (!crypto?.subtle) throw new Error("Deze browser ondersteunt de benodigde wachtwoordbeveiliging niet.");
-      const salt = crypto.getRandomValues(new Uint8Array(16));
-      const hash = await hashPassword(password, salt);
-      localStorage.setItem(ADMIN_CREDENTIAL_KEY, JSON.stringify({
-        algorithm: "PBKDF2-SHA-256", iterations: PBKDF2_ITERATIONS,
-        salt: toBase64(salt), hash: toBase64(hash)
+    async function loadAdminData() {
+      const [questionRows, scoreRows, mapRows] = await Promise.all([
+        adminRequest("topo_questions?select=id,area,prompt,answers,correct_index,hint,is_custom&is_custom=eq.true&order=created_at.desc"),
+        adminRequest("leaderboard_scores?select=id,area,name,score,created_at&order=score.desc&limit=1000"),
+        adminRequest("topo_questions?select=country,map_x,map_y&kind=eq.map")
+      ]);
+      questions = (questionRows || []).map((item) => ({
+        id: item.id, area: item.area, question: item.prompt,
+        answers: item.answers, correct: item.correct_index, hint: item.hint || ""
       }));
+      scores = (scoreRows || []).map((item) => ({ ...item }));
+      mapAdjustments = {};
+      for (const row of mapRows || []) {
+        const base = window.TOPO_MAP_DATA.locations.find((item) => item.country === row.country);
+        if (!base) continue;
+        const x = Math.round(Number(row.map_x) - base.x);
+        const y = Math.round(Number(row.map_y) - base.y);
+        if (x || y) mapAdjustments[row.country] = { x, y };
+      }
+      if (!questions.length && legacyQuestions.length) {
+        questions = legacyQuestions.map((item) => ({ ...item, id: null }));
+        await saveQuestions();
+      }
+      renderQuestions();
+      renderScores();
+      renderMapCalibration();
     }
-    async function verifyPassword(password) {
-      const credential = readCredential();
-      if (!credential || !crypto?.subtle) return false;
-      try {
-        const actual = await hashPassword(password, fromBase64(credential.salt), credential.iterations);
-        const expected = fromBase64(credential.hash);
-        if (actual.length !== expected.length) return false;
-        let difference = 0;
-        for (let index = 0; index < actual.length; index += 1) difference |= actual[index] ^ expected[index];
-        return difference === 0;
-      } catch { return false; }
-    }
-    function setAuthMode() {
-      const hasPassword = Boolean(readCredential());
-      setupForm.hidden = hasPassword;
-      loginForm.hidden = !hasPassword;
-      authTitle.textContent = hasPassword ? "Inloggen bij beheer" : "Beheerwachtwoord instellen";
-      authDescription.textContent = hasPassword
-        ? "Voer je wachtwoord in om vragen en scores te beheren."
-        : "Kies een wachtwoord van minimaal 10 tekens. Het wachtwoord zelf wordt niet opgeslagen.";
-    }
-    function unlockAdmin() {
+    async function unlockAdmin() {
+      await loadAdminData();
       unlocked = true;
       authPanel.hidden = true;
       adminContent.hidden = false;
-      renderQuestions();
-      renderScores();
-      announce("Beheer ontgrendeld.");
+      announce("Ingelogd. Vragen en scores worden vanuit Supabase beheerd.");
     }
-    setupForm.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      if (readCredential()) {
-        setAuthMode();
-        announce("Er is al een beheerwachtwoord ingesteld. Log in om verder te gaan.", true);
-        return;
-      }
-      const password = setupForm.elements.password.value;
-      if (password.length < 10) { announce("Kies een wachtwoord van minimaal 10 tekens.", true); return; }
-      if (password !== setupForm.elements.confirm.value) { announce("De wachtwoorden zijn niet hetzelfde.", true); return; }
-      try {
-        await storeCredential(password);
-        setupForm.reset();
-        unlockAdmin();
-      } catch (error) { announce(error.message || "Het wachtwoord kon niet worden opgeslagen.", true); }
-    });
     loginForm.addEventListener("submit", async (event) => {
       event.preventDefault();
-      if (await verifyPassword(loginForm.elements.password.value)) {
+      const button = loginForm.querySelector("button");
+      button.disabled = true;
+      button.textContent = "Inloggen…";
+      try {
+        const response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+          method: "POST",
+          headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: loginForm.elements.email.value.trim(),
+            password: loginForm.elements.password.value
+          })
+        });
+        const result = await response.json();
+        if (!response.ok || !result.access_token) throw new Error(result.msg || result.message || "Inloggen is niet gelukt.");
+        adminAccessToken = result.access_token;
+        sessionStorage.setItem("topo-admin-access-token", adminAccessToken);
+        await unlockAdmin();
         loginForm.reset();
-        unlockAdmin();
-      } else announce("Wachtwoord onjuist.", true);
+        loginForm.elements.email.value = "julian.d@mkcdeamstel.nl";
+      } catch (error) {
+        adminAccessToken = null;
+        sessionStorage.removeItem("topo-admin-access-token");
+        announce(error.message || "Inloggen is niet gelukt.", true);
+      } finally {
+        button.disabled = false;
+        button.textContent = "Inloggen";
+      }
     });
-    document.querySelector("#lock-button").addEventListener("click", () => {
+    async function lockAdmin() {
       unlocked = false;
+      adminAccessToken = null;
+      sessionStorage.removeItem("topo-admin-access-token");
       adminContent.hidden = true;
       authPanel.hidden = false;
       loginForm.reset();
-      setAuthMode();
-      announce("Beheer is vergrendeld.");
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    });
-    document.querySelector("#change-password-form").addEventListener("submit", async (event) => {
-      event.preventDefault();
-      if (!unlocked) return;
-      const form = event.currentTarget;
-      const current = form.elements.current.value;
-      const next = form.elements.password.value;
-      if (!await verifyPassword(current)) { announce("Het huidige wachtwoord is onjuist.", true); return; }
-      if (next.length < 10) { announce("Het nieuwe wachtwoord moet minimaal 10 tekens hebben.", true); return; }
-      if (next !== form.elements.confirm.value) { announce("De nieuwe wachtwoorden zijn niet hetzelfde.", true); return; }
+      loginForm.elements.email.value = "julian.d@mkcdeamstel.nl";
+      announce("Je bent uitgelogd.");
+    }
+    document.querySelector("#lock-button").addEventListener("click", lockAdmin);
+    async function restoreAdminSession() {
+      const token = sessionStorage.getItem("topo-admin-access-token");
+      if (!token) return;
+      adminAccessToken = token;
       try {
-        await storeCredential(next);
-        form.reset();
-        announce("Je wachtwoord is gewijzigd.");
-      } catch (error) { announce(error.message || "Het wachtwoord kon niet worden gewijzigd.", true); }
-    });
-    setAuthMode();
+        const response = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+          headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${adminAccessToken}` }
+        });
+        if (!response.ok) throw new Error("Sessie verlopen");
+        await unlockAdmin();
+      } catch {
+        adminAccessToken = null;
+        sessionStorage.removeItem("topo-admin-access-token");
+      }
+    }
+
 
     function readArray(key) {
       try {
@@ -422,13 +433,34 @@
       notice.textContent = message;
       notice.style.color = isError ? "#a14f3c" : "#376a43";
     }
-    function saveQuestions() {
+    async function saveQuestions() {
       try {
-        localStorage.setItem(QUESTION_KEY, JSON.stringify(questions));
+        const existing = await adminRequest("topo_questions?select=id&is_custom=eq.true");
+        const keep = new Set();
+        for (const item of questions) {
+          const payload = {
+            area: item.area, kind: "multiple_choice", prompt: item.question,
+            answers: item.answers, correct_index: Number(item.correct), hint: item.hint || "",
+            country: null, place: null, map_x: null, map_y: null, enabled: true, is_custom: true
+          };
+          if (item.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(item.id)) {
+            await adminRequest(`topo_questions?id=eq.${item.id}`, { method: "PATCH", body: JSON.stringify(payload) });
+            keep.add(item.id);
+          } else {
+            const created = await adminRequest("topo_questions?select=id", {
+              method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify(payload)
+            });
+            item.id = created?.[0]?.id;
+            if (item.id) keep.add(item.id);
+          }
+        }
+        for (const row of existing || []) {
+          if (!keep.has(row.id)) await adminRequest(`topo_questions?id=eq.${row.id}`, { method: "DELETE" });
+        }
         renderQuestions();
-        announce("Eigen vragen bewaard. Herlaad de quiz om ze te gebruiken.");
-      } catch {
-        announce("Opslaan is niet gelukt. Controleer of browseropslag beschikbaar is.", true);
+        announce("Eigen vragen veilig opgeslagen in Supabase.");
+      } catch (error) {
+        announce(error.message || "Opslaan van vragen is niet gelukt.", true);
       }
     }
     function renderQuestions() {
@@ -529,16 +561,29 @@
       clearQuestionForm();
     });
 
-    function saveScores() {
+    async function saveScores() {
       try {
-        localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(scores));
-        const records = {};
-        scores.forEach((entry) => { records[entry.area] = Math.max(records[entry.area] || 0, Number(entry.score) || 0); });
-        localStorage.setItem(RECORDS_KEY, JSON.stringify(records));
+        const existing = await adminRequest("leaderboard_scores?select=id");
+        const keep = new Set(scores.map((entry) => String(entry.id)));
+        for (const entry of scores) {
+          if (!entry.id) continue;
+          await adminRequest(`leaderboard_scores?id=eq.${entry.id}`, {
+            method: "PATCH",
+            body: JSON.stringify({
+              name: String(entry.name || "Speler").trim().slice(0, 24),
+              area: entry.area,
+              score: Math.max(0, Math.min(999999, Math.floor(Number(entry.score) || 0)))
+            })
+          });
+        }
+        for (const row of existing || []) {
+          if (!keep.has(String(row.id))) await adminRequest(`leaderboard_scores?id=eq.${row.id}`, { method: "DELETE" });
+        }
+        scores = await adminRequest("leaderboard_scores?select=id,area,name,score,created_at&order=score.desc&limit=1000");
         renderScores();
-        announce("Leaderboard en records bijgewerkt.");
-      } catch {
-        announce("Opslaan van de scores is niet gelukt.", true);
+        announce("Leaderboard bijgewerkt in Supabase.");
+      } catch (error) {
+        announce(error.message || "Opslaan van scores is niet gelukt.", true);
       }
     }
     function renderScores() {
@@ -616,14 +661,7 @@
       scores = [];
       saveScores();
     });
-    window.addEventListener("storage", (event) => {
-      if (event.key === QUESTION_KEY) { questions = readArray(QUESTION_KEY); renderQuestions(); }
-      if (event.key === LEADERBOARD_KEY) { scores = readArray(LEADERBOARD_KEY); renderScores(); }
-      if (event.key === MAP_ADJUSTMENTS_KEY) { mapAdjustments = readMapCalibrationAdjustments(); renderMapCalibration(); }
-    });
-    renderQuestions();
-    renderScores();
-    setAuthMode();
+    restoreAdminSession();
   </script>
 </body>
 </html>
