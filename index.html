@@ -1408,17 +1408,20 @@ async function submitServerAnswer(answerPayload) {
       answerList.children[result.correctIndex]?.classList.add("correct");
     }
     updateGameStats();
-    if (!result.correct) {
-      showResult(answerPayload.timeout ? `Tijd om! Het juiste antwoord was ${result.answerText}.` :
-        `Fout antwoord. Het juiste antwoord was ${result.answerText}.`, question.type === "map");
-      return result;
-    }
     if (result.nextQuestion) roundQuestions.push(result.nextQuestion);
     nextButton.disabled = false;
     nextButton.innerHTML = serverQuizFinished
       ? 'Resultaat bekijken <span aria-hidden="true">→</span>'
       : 'Volgende vraag <span aria-hidden="true">→</span>';
-    feedback.textContent = `Goed gedaan! +${result.earned} punten`;
+    if (!result.correct) {
+      const penaltyText = `-${result.penalty} punten`;
+      feedback.textContent = answerPayload.timeout
+        ? `Tijd om! ${penaltyText}. Het juiste antwoord was ${result.answerText}.`
+        : `Helaas! ${penaltyText}. Het juiste antwoord was ${result.answerText}.`;
+      feedback.classList.add("wrong");
+    } else {
+      feedback.textContent = `Goed gedaan! +${result.earned} punten`;
+    }
     return result;
   } catch (error) {
     console.warn("Antwoord kon niet worden gecontroleerd.", error);
