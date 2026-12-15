@@ -289,19 +289,23 @@
       mapCalibrationY.value = "0";
       saveMapCalibration();
     });
-    document.querySelector("#reset-map-all").addEventListener("click", () => {
+    document.querySelector("#reset-map-all").addEventListener("click", async () => {
       if (!confirm("Alle handmatige kaartaanpassingen wissen?")) return;
       mapAdjustments = {};
       renderMapCalibration();
-      for (const location of window.TOPO_MAP_DATA.locations) {
-        const rows = await adminRequest(`topo_questions?select=id&kind=eq.map&country=eq.${encodeURIComponent(location.country)}`);
-        for (const row of rows || []) {
-          await adminRequest(`topo_questions?id=eq.${row.id}`, {
-            method: "PATCH", body: JSON.stringify({ map_x: location.x, map_y: location.y })
-          });
+      try {
+        for (const location of window.TOPO_MAP_DATA.locations) {
+          const rows = await adminRequest(`topo_questions?select=id&kind=eq.map&country=eq.${encodeURIComponent(location.country)}`);
+          for (const row of rows || []) {
+            await adminRequest(`topo_questions?id=eq.${row.id}`, {
+              method: "PATCH", body: JSON.stringify({ map_x: location.x, map_y: location.y })
+            });
+          }
         }
+        mapCalibrationStatus.textContent = "Alle kaartaanpassingen zijn teruggezet.";
+      } catch (error) {
+        mapCalibrationStatus.textContent = error.message || "Terugzetten is niet gelukt.";
       }
-      mapCalibrationStatus.textContent = "Alle kaartaanpassingen zijn teruggezet.";
     });
     renderMapCalibrationCountries();
 
