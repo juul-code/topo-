@@ -170,11 +170,17 @@ Deno.serve(async (req: Request) => {
         question_started_at: new Date().toISOString(),
         ...(finished ? { finished_at: new Date().toISOString() } : {}),
       };
-      await db(`topo_quiz_sessions?id=eq.${sessionId}`, {
-        method: "PATCH",
-        headers: { Prefer: "return=minimal" },
-        body: JSON.stringify(patch),
-      });
+      const updated = await db(
+        `topo_quiz_sessions?id=eq.${sessionId}&current_index=eq.${session.current_index}&finished_at=is.null`,
+        {
+          method: "PATCH",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify(patch),
+        },
+      );
+      if (!updated?.length) {
+        return response({ error: "Dit antwoord is al verwerkt. Ga verder met de volgende vraag." }, 409);
+      }
 
       return response({
         correct: isCorrect,
