@@ -113,15 +113,34 @@ Deno.serve(async (req: Request) => {
     }
 
     const sessions = await db(
-      `topo_quiz_sessions?select=id,area,question_deck,current_index,score,streak,best_streak,correct_answers,question_started_at,expires_at,finished_at,leaderboard_submitted_at&id=eq.${sessionId}&limit=1`,
+      `topo_quiz_sessions?select=id,area,question_deck,current_index,score,streak,best_streak,correct_answers,question_started_at,expires_at,created_at,finished_at,leaderboard_submitted_at&id=eq.${sessionId}&limit=1`,
     );
     const session = sessions?.[0];
     if (!session || new Date(session.expires_at).getTime() <= Date.now()) {
       return response({ error: "Quizsessie bestaat niet meer of is verlopen." }, 404);
     }
 
+    if (action === "expire") {
+      if (!session.finished_at) {
+        await db(`topo_quiz_sessions?id=eq.${sessionId}&finished_at=is.null`, {
+          method: "PATCH",
+          body: JSON.stringify({ finished_at: new Date().toISOString() }),
+        });
+      }
+      const latest = await db(`topo_quiz_sessions?select=score,streak,best_streak,correct_answers,finished_at&id=eq.${sessionId}&limit=1`);
+      const ended = latest?.[0] || session;
+      return response({ finished: true, score: ended.score, streak: ended.streak, bestStreak: ended.best_streak, correctAnswers: ended.correct_answers });
+    }
+
     if (action === "answer") {
       if (session.finished_at) return response({ error: "Deze quiz is al afgelopen." }, 409);
+      if (Date.now() - new Date(session.created_at).getTime() >= 60_000) {
+        await db(`topo_quiz_sessions?id=eq.${sessionId}&finished_at=is.null`, {
+          method: "PATCH",
+          body: JSON.stringify({ finished_at: new Date().toISOString() }),
+        });
+        return response({ correct: false, earned: 0, penalty: 0, score: session.score, streak: session.streak, bestStreak: session.best_streak, correctAnswers: session.correct_answers, finished: true, expired: true });
+      }
       const deck = session.question_deck as QuizQuestion[];
       const question = deck[session.current_index] as QuizQuestion | undefined;
       if (!question) return response({ error: "Vraag niet gevonden." }, 409);
