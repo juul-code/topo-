@@ -1218,7 +1218,8 @@ let bestStreak = 0;
 let correctAnswers = 0;
 let hintsLeft = 2;
 let answered = false;
-let timeLeft = QUESTION_TIME;
+let timeLeft = 60;
+let quizStartedAt = 0;
 let timerId = null;
 let shotTimerId = null;
 let aimTargetIndex = 0;
@@ -1379,18 +1380,16 @@ function updateGameStats() {
 
 function startQuestionTimer() {
   clearInterval(timerId);
-  timeLeft = QUESTION_TIME;
-  updateGameStats();
-
-  timerId = window.setInterval(() => {
-    timeLeft -= 1;
+  const updateOverallTimer = () => {
+    timeLeft = Math.max(0, 60 - Math.floor((Date.now() - quizStartedAt) / 1000));
     updateGameStats();
-
     if (timeLeft <= 0) {
       clearInterval(timerId);
       handleTimeout();
     }
-  }, 1000);
+  };
+  updateOverallTimer();
+  timerId = window.setInterval(updateOverallTimer, 250);
 }
 
 async function submitServerAnswer(answerPayload) {
@@ -1413,6 +1412,10 @@ async function submitServerAnswer(answerPayload) {
     nextButton.innerHTML = serverQuizFinished
       ? 'Resultaat bekijken <span aria-hidden="true">→</span>'
       : 'Volgende vraag <span aria-hidden="true">→</span>';
+    if (result.expired) {
+      showResult("De 60 seconden zijn voorbij! Je score is klaar om op te slaan.");
+      return result;
+    }
     if (!result.correct) {
       const penaltyText = `-${result.penalty} punten`;
       feedback.textContent = answerPayload.timeout
@@ -1433,11 +1436,24 @@ async function submitServerAnswer(answerPayload) {
   }
 }
 
-function handleTimeout() {
-  if (answered) return;
+async function handleTimeout() {
+  if (answered || serverQuizFinished || !quizSessionId) return;
   answered = true;
+  serverQuizFinished = true;
   hintButton.disabled = true;
-  submitServerAnswer({ timeout: true });
+  nextButton.disabled = true;
+  try {
+    const result = await callQuizServer({ action: "expire", sessionId: quizSessionId });
+    score = result.score;
+    streak = result.streak;
+    bestStreak = result.bestStreak;
+    correctAnswers = result.correctAnswers;
+    updateGameStats();
+    showResult("De 60 seconden zijn voorbij! Je score is opgeslagen zodra je op Score opslaan klikt.");
+  } catch (error) {
+    feedback.textContent = "De tijd is voorbij, maar de score kon nog niet worden opgehaald. Controleer je verbinding.";
+    feedback.classList.add("wrong");
+  }
 }
 
 function renderQuestion() {
@@ -1693,7 +1709,8 @@ async function startQuiz(area = "Nederland") {
   bestStreak = 0;
   correctAnswers = 0;
   hintsLeft = 2;
-  timeLeft = QUESTION_TIME;
+  timeLeft = 60;
+  quizStartedAt = 0;
   delete nextButton.dataset.restart;
   hintButton.hidden = false;
   if (!dialog.open) dialog.showModal();
@@ -1702,6 +1719,7 @@ async function startQuiz(area = "Nederland") {
   try {
     const session = await callQuizServer({ action: "start", area: activeArea });
     quizSessionId = session.sessionId;
+    quizStartedAt = Date.now();
     quizQuestionTotal = session.total;
     roundQuestions = [session.question];
     renderQuestion();
