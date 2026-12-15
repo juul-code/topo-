@@ -95,8 +95,5 @@ alter table public.topo_quiz_sessions enable row level security;
 revoke all on public.topo_quiz_sessions from anon, authenticated;
 grant all on public.topo_quiz_sessions to service_role;
 
--- A browser must never be able to submit, edit, or delete its own score.
-drop policy if exists "Anyone can submit a leaderboard score" on public.leaderboard_scores;
-revoke insert, update, delete on public.leaderboard_scores from anon, authenticated;
-grant select on public.leaderboard_scores to anon, authenticated;
-grant insert, select on public.leaderboard_scores to service_role;
+-- Leaderboard write permissions are tightened in the final cutover migration
+-- after the new frontend and Edge Function are ready.
