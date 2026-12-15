@@ -1200,9 +1200,9 @@ const mapMarkers = document.querySelector(".map-feedback-markers");
 const aimingBow = document.querySelector(".aiming-bow");
 function resizeAnswerMapMarkers() {
   const scale = mapZoom.getScale();
-  mapMarkers.querySelectorAll(".map-feedback-marker--answer").forEach((marker) => {
-    marker.setAttribute("r", Math.max(3, 12 / scale));
-    marker.style.strokeWidth = `${Math.max(1, 3 / scale)}`;
+  mapMarkers.querySelectorAll(".map-feedback-marker").forEach((marker) => {
+    marker.setAttribute("r", Math.max(3, 6 / scale));
+    marker.style.strokeWidth = `${Math.max(1, 2 / scale)}`;
   });
 }
 worldMap.addEventListener("topomapzoom", resizeAnswerMapMarkers);
@@ -1509,8 +1509,8 @@ function showMapMarker(location, type, x = location.x, y = location.y) {
   marker.setAttribute("cx", x);
   marker.setAttribute("cy", y);
   const scale = mapZoom.getScale();
-  marker.setAttribute("r", type === "answer" ? Math.max(3, 12 / scale) : "9");
-  if (type === "answer") marker.style.strokeWidth = `${Math.max(1, 3 / scale)}`;
+  marker.setAttribute("r", Math.max(3, 6 / scale));
+  marker.style.strokeWidth = `${Math.max(1, 2 / scale)}`;
   marker.setAttribute("class", `map-feedback-marker map-feedback-marker--${type}`);
   marker.setAttribute("aria-label", type === "answer" ? `Juiste plek: ${location.place}` : "Jouw keuze");
   mapMarkers.append(marker);
