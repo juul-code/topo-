@@ -1207,6 +1207,9 @@ function resizeAnswerMapMarkers() {
 worldMap.addEventListener("topomapzoom", resizeAnswerMapMarkers);
 let activeArea = "Nederland";
 let roundQuestions = [];
+let quizSessionId = null;
+let quizQuestionTotal = 0;
+let serverQuizFinished = false;
 let questionIndex = 0;
 let score = 0;
 let streak = 0;
@@ -1291,43 +1294,37 @@ async function loadSharedLeaderboard() {
   }
 }
 
+async function callQuizServer(payload) {
+  const response = await fetch(`${LEADERBOARD_SUPABASE_URL}/functions/v1/topo-quiz`, {
+    method: "POST",
+    headers: {
+      apikey: LEADERBOARD_SUPABASE_KEY,
+      Authorization: `Bearer ${LEADERBOARD_SUPABASE_KEY}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(payload)
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || `Quizserver fout (${response.status})`);
+  return result;
+}
+
 async function saveLeaderboardScore(name) {
-  const entry = { area: activeArea, name: name.trim().slice(0, 24) || "Speler", score };
-  if (LEADERBOARD_SUPABASE_URL && LEADERBOARD_SUPABASE_KEY) {
-    try {
-      const response = await fetch(`${LEADERBOARD_SUPABASE_URL}/rest/v1/leaderboard_scores`, {
-        method: "POST",
-        headers: {
-          apikey: LEADERBOARD_SUPABASE_KEY,
-          Authorization: `Bearer ${LEADERBOARD_SUPABASE_KEY}`,
-          "Content-Type": "application/json",
-          Prefer: "return=minimal"
-        },
-        body: JSON.stringify(entry)
-      });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      leaderboardArea.value = activeArea;
-      await loadSharedLeaderboard();
-      setLeaderboardStatus("Je score is opgeslagen en gedeeld met alle apparaten.");
-      return true;
-    } catch (error) {
-      console.warn("Je score kon niet naar het gedeelde leaderboard worden gestuurd.", error);
-      setLeaderboardStatus("Score delen lukte niet. Probeer het later opnieuw.");
-      return false;
-    }
+  if (!quizSessionId) {
+    setLeaderboardStatus("Deze quizsessie is niet meer beschikbaar. Start een nieuwe quiz.");
+    return false;
   }
-  leaderboard.push({ id: `score-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, ...entry });
-  leaderboard = leaderboard.filter((entry) => entry.area === activeArea)
-    .sort((a, b) => b.score - a.score).slice(0, 10)
-    .concat(leaderboard.filter((entry) => entry.area !== activeArea));
   try {
-    localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(leaderboard));
+    await callQuizServer({ action: "finish", sessionId: quizSessionId, name });
+    leaderboardArea.value = activeArea;
+    await loadSharedLeaderboard();
+    setLeaderboardStatus("Je server-gecontroleerde score is opgeslagen en gedeeld.");
+    return true;
   } catch (error) {
-    console.warn("Je score kon niet worden bewaard.", error);
+    console.warn("Je score kon niet naar het gedeelde leaderboard worden gestuurd.", error);
+    setLeaderboardStatus(error.message || "Score delen lukte niet. Probeer het later opnieuw.");
+    return false;
   }
-  leaderboardArea.value = activeArea;
-  renderLeaderboard();
-  return true;
 }
 
 leaderboardArea?.addEventListener("change", renderLeaderboard);
@@ -1395,17 +1392,48 @@ function startQuestionTimer() {
   }, 1000);
 }
 
+async function submitServerAnswer(answerPayload) {
+  const question = roundQuestions[questionIndex];
+  try {
+    const result = await callQuizServer({ action: "answer", sessionId: quizSessionId, ...answerPayload });
+    score = result.score;
+    streak = result.streak;
+    bestStreak = result.bestStreak;
+    correctAnswers = result.correctAnswers;
+    serverQuizFinished = result.finished;
+    if (question.type === "map") {
+      showMapMarker({ ...question, place: result.answerText, x: result.correctX, y: result.correctY }, "answer");
+    } else if (Number.isInteger(result.correctIndex)) {
+      answerList.children[result.correctIndex]?.classList.add("correct");
+    }
+    updateGameStats();
+    if (!result.correct) {
+      showResult(answerPayload.timeout ? `Tijd om! Het juiste antwoord was ${result.answerText}.` :
+        `Fout antwoord. Het juiste antwoord was ${result.answerText}.`, question.type === "map");
+      return result;
+    }
+    if (result.nextQuestion) roundQuestions.push(result.nextQuestion);
+    nextButton.disabled = false;
+    nextButton.innerHTML = serverQuizFinished
+      ? 'Resultaat bekijken <span aria-hidden="true">→</span>'
+      : 'Volgende vraag <span aria-hidden="true">→</span>';
+    feedback.textContent = `Goed gedaan! +${result.earned} punten`;
+    return result;
+  } catch (error) {
+    console.warn("Antwoord kon niet worden gecontroleerd.", error);
+    feedback.textContent = "Je antwoord kon niet worden gecontroleerd. Controleer je verbinding en probeer opnieuw.";
+    feedback.classList.add("wrong");
+    answered = false;
+    nextButton.disabled = true;
+    return null;
+  }
+}
+
 function handleTimeout() {
   if (answered) return;
   answered = true;
-  const question = roundQuestions[questionIndex];
-  if (question.type === "map") showMapMarker(question, "answer");
-  else answerList.children[question.correct]?.classList.add("correct");
   hintButton.disabled = true;
-  streak = 0;
-  updateGameStats();
-  const answer = question.type === "map" ? question.place : question.answers[question.correct];
-  showResult(`Tijd om! Het juiste antwoord was ${answer}.`, question.type === "map");
+  submitServerAnswer({ timeout: true });
 }
 
 function renderQuestion() {
@@ -1419,8 +1447,8 @@ function renderQuestion() {
     ? `Kaartvraag · zoek ${question.place} op de wereldkaart`
     : `Boogschietvraag · op ontdekking in ${activeArea}`;
   areaName.textContent = activeArea.toUpperCase();
-  progressLabel.textContent = `Vraag ${correctAnswers + 1}`;
-  progressFill.style.width = `${(questionIndex / roundQuestions.length) * 100}%`;
+  progressLabel.textContent = `Vraag ${questionIndex + 1} van ${quizQuestionTotal}`;
+  progressFill.style.width = `${(questionIndex / Math.max(1, quizQuestionTotal)) * 100}%`;
   feedback.textContent = "";
   feedback.classList.remove("wrong");
   nextButton.disabled = true;
@@ -1479,37 +1507,16 @@ function getMapLocationY(location) {
 
 function chooseMapLocation(event) {
   if (worldMap.dataset.suppressMapClick === "true" || roundQuestions[questionIndex]?.type !== "map" || answered) return;
-
   const point = worldMap.createSVGPoint();
   point.x = event.clientX;
   point.y = event.clientY;
   const mapPoint = point.matrixTransform(worldMap.getScreenCTM().inverse());
   const question = roundQuestions[questionIndex];
-  const distance = Math.hypot(mapPoint.x - getMapLocationX(question), mapPoint.y - getMapLocationY(question));
-  const isCorrect = distance <= 24;
   answered = true;
   clearInterval(timerId);
   hintButton.disabled = true;
   showMapMarker(question, "choice", mapPoint.x, mapPoint.y);
-  if (isCorrect) {
-    showMapMarker(question, "answer", getMapLocationX(question), getMapLocationY(question));
-    correctAnswers += 1;
-    streak += 1;
-    bestStreak = Math.max(bestStreak, streak);
-    const earned = 100 + Math.min(streak - 1, 5) * 25 + Math.max(0, 24 - Math.floor(distance));
-    const timeBonus = Math.max(0, timeLeft) * 6;
-    score += earned + timeBonus;
-    feedback.textContent = `Goed gevonden! ${question.place} ligt hier. +${earned + timeBonus} punten`;
-  } else {
-    streak = 0;
-    showMapMarker(question, "answer", getMapLocationX(question), getMapLocationY(question));
-    showResult(`Fout antwoord. De juiste plek is ${question.place}.`, true);
-    return;
-  }
-
-  updateGameStats();
-  nextButton.disabled = false;
-  nextButton.innerHTML = 'Volgende vraag';
+  submitServerAnswer({ x: mapPoint.x, y: mapPoint.y });
 }
 
 worldMap.addEventListener("click", chooseMapLocation);
@@ -1580,29 +1587,10 @@ function shootAnswer(selected, button) {
 }
 
 function finishShot(selected, button) {
-  const question = roundQuestions[questionIndex];
-  const options = [...answerList.children];
-  options.forEach((option, index) => {
-    option.disabled = true;
-    if (index === question.correct) option.classList.add("correct");
+  [...answerList.children].forEach((option) => { option.disabled = true; });
+  submitServerAnswer({ choiceIndex: selected }).then((result) => {
+    if (result && !result.correct) button.classList.add("incorrect");
   });
-  if (selected === question.correct) {
-    correctAnswers += 1;
-    streak += 1;
-    bestStreak = Math.max(bestStreak, streak);
-    const earned = 100 + Math.min(streak - 1, 5) * 25;
-    const timeBonus = Math.max(0, timeLeft) * 6;
-    score += earned + timeBonus;
-    feedback.textContent = `Helemaal goed! +${earned + timeBonus} punten${streak > 1 ? ` · ${streak} op een rij!` : ""}`;
-  } else {
-    streak = 0;
-    button.classList.add("incorrect");
-    showResult(`Fout antwoord. Het goede antwoord is ${question.answers[question.correct]}.`);
-    return;
-  }
-  updateGameStats();
-  nextButton.disabled = false;
-  nextButton.innerHTML = 'Volgende vraag';
 }
 
 function showResult(reason = "", showCorrectMapLocation = false) {
@@ -1615,8 +1603,8 @@ function showResult(reason = "", showCorrectMapLocation = false) {
   const newRecord = score > oldRecord;
   saveRecord(activeArea, score);
   const message = newRecord
-    ? "Nieuw record! Je score is opgeslagen."
-    : "Je score is opgeslagen. Probeer het nog eens en kijk of je verder komt.";
+    ? "Nieuw record! Dien je score in om hem op het gedeelde leaderboard te zetten."
+    : "Dien je score in om hem op het gedeelde leaderboard te zetten.";
   questionTitle.textContent = newRecord ? "Nieuw record!" : "Poging voorbij";
   quizPrompt.textContent = `Je avontuur in ${activeArea}`;
   answerList.replaceChildren();
@@ -1684,15 +1672,17 @@ function buildQuestionDeck(area) {
   return deck;
 }
 
-function startQuiz(area = "Nederland") {
+async function startQuiz(area = "Nederland") {
   clearInterval(timerId);
   clearTimeout(shotTimerId);
-  activeArea = questions[area] ? area : "Nederland";
+  activeArea = ["Nederland", "Europa", "De wereld"].includes(area) ? area : "Nederland";
   areaSelect.value = activeArea;
   const isEuropeQuiz = activeArea === "Europa";
   mapZoom.setBase(isEuropeQuiz ? "420 20 330 320" : "0 0 1043 681");
   worldMap.classList.toggle("world-map--europe", isEuropeQuiz);
-  roundQuestions = buildQuestionDeck(activeArea);
+  quizSessionId = null;
+  serverQuizFinished = false;
+  roundQuestions = [];
   questionIndex = 0;
   score = 0;
   streak = 0;
@@ -1702,8 +1692,23 @@ function startQuiz(area = "Nederland") {
   timeLeft = QUESTION_TIME;
   delete nextButton.dataset.restart;
   hintButton.hidden = false;
-  renderQuestion();
   if (!dialog.open) dialog.showModal();
+  questionTitle.textContent = "Quiz laden…";
+  feedback.textContent = "De vragen worden veilig opgehaald.";
+  try {
+    const session = await callQuizServer({ action: "start", area: activeArea });
+    quizSessionId = session.sessionId;
+    quizQuestionTotal = session.total;
+    roundQuestions = [session.question];
+    renderQuestion();
+  } catch (error) {
+    questionTitle.textContent = "Quiz tijdelijk niet beschikbaar";
+    quizPrompt.textContent = activeArea;
+    feedback.textContent = error.message || "De quizserver kon niet worden bereikt.";
+    feedback.classList.add("wrong");
+    nextButton.disabled = true;
+    hintButton.hidden = true;
+  }
 }
 
 document.querySelectorAll("[data-start-quiz]").forEach((button) => {
@@ -1719,16 +1724,10 @@ areaSelect.addEventListener("change", () => startQuiz(areaSelect.value));
 nextButton.addEventListener("click", () => {
   if (nextButton.dataset.restart) {
     startQuiz(activeArea);
+  } else if (serverQuizFinished) {
+    showResult();
   } else {
     questionIndex += 1;
-    if (questionIndex >= roundQuestions.length) {
-      const previousQuestion = roundQuestions[roundQuestions.length - 1]?.question;
-      roundQuestions = buildQuestionDeck(activeArea);
-      if (roundQuestions.length > 1 && roundQuestions[0].question === previousQuestion) {
-        [roundQuestions[0], roundQuestions[1]] = [roundQuestions[1], roundQuestions[0]];
-      }
-      questionIndex = 0;
-    }
     renderQuestion();
   }
 });
