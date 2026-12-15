@@ -151,6 +151,7 @@ Deno.serve(async (req: Request) => {
       let bestStreak = Number(session.best_streak) || 0;
       let correctAnswers = Number(session.correct_answers) || 0;
       let earned = 0;
+      let penalty = 0;
       if (isCorrect) {
         streak += 1;
         bestStreak = Math.max(bestStreak, streak);
@@ -159,16 +160,20 @@ Deno.serve(async (req: Request) => {
         score += earned;
       } else {
         streak = 0;
+        penalty = question.kind === "map"
+          ? (body.timeout ? 200 : Math.min(200, Math.max(1, Math.round(distance * 2))))
+          : 50;
+        score = Math.max(0, score - penalty);
       }
 
       const nextIndex = session.current_index + 1;
-      const finished = !isCorrect || nextIndex >= deck.length;
+      const finished = nextIndex >= deck.length;
       const patch = {
         score,
         streak,
         best_streak: bestStreak,
         correct_answers: correctAnswers,
-        current_index: isCorrect ? nextIndex : session.current_index,
+        current_index: nextIndex,
         question_started_at: new Date().toISOString(),
         ...(finished ? { finished_at: new Date().toISOString() } : {}),
       };
@@ -187,6 +192,8 @@ Deno.serve(async (req: Request) => {
       return response({
         correct: isCorrect,
         earned,
+        penalty,
+        distance: question.kind === "map" ? Math.round(distance * 10) / 10 : null,
         score,
         streak,
         bestStreak,
