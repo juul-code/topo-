@@ -6,10 +6,6 @@ create table if not exists public.topo_admins (
   created_at timestamptz not null default now()
 );
 
-insert into public.topo_admins (email, enabled)
-values ('julian.d@mkcdeamstel.nl', true)
-on conflict (email) do update set enabled = excluded.enabled;
-
 create or replace function public.is_topo_admin()
 returns boolean
 language sql
