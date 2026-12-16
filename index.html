@@ -1348,10 +1348,14 @@ async function saveLeaderboardScore(name) {
     return false;
   }
   try {
-    await callQuizServer({ action: "finish", sessionId: quizSessionId, name });
+    const result = await callQuizServer({ action: "finish", sessionId: quizSessionId, name });
+    if (!result.saved) {
+      setLeaderboardStatus(`Niet opgeslagen: je bestaande highscore met deze naam is ${result.personalBest} punten. Je nieuwe score was ${result.score} punten.`);
+      return "lower";
+    }
     leaderboardArea.value = activeArea;
     await loadSharedLeaderboard();
-    setLeaderboardStatus("Je server-gecontroleerde score is opgeslagen en gedeeld.");
+    setLeaderboardStatus("Je nieuwe persoonlijke record is opgeslagen en gedeeld.");
     return true;
   } catch (error) {
     console.warn("Je score kon niet naar het gedeelde leaderboard worden gestuurd.", error);
@@ -1680,8 +1684,13 @@ function showResult(reason = "", showCorrectMapLocation = false) {
     button.disabled = true;
     button.textContent = "Opslaan…";
     saveLeaderboardScore(playerName).then((saved) => {
-      button.textContent = saved ? "Score opgeslagen" : "Opnieuw proberen";
-      button.disabled = false;
+      if (saved === "lower") {
+        button.textContent = "Lagere score niet opgeslagen";
+        button.disabled = true;
+      } else {
+        button.textContent = saved ? "Score opgeslagen" : "Opnieuw proberen";
+        button.disabled = Boolean(saved);
+      }
     });
   });
   nextButton.disabled = false;
