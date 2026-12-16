@@ -39,7 +39,6 @@ function shuffle<T>(items: T[]): T[] {
 
 function publicQuestion(question: QuizQuestion | undefined, area: string) {
   if (!question) return null;
-  const europeOffset = area === "Europa" && question.kind === "map" ? 12 : 0;
   return {
     id: question.id,
     type: question.kind === "map" ? "map" : "archery",
@@ -49,7 +48,7 @@ function publicQuestion(question: QuizQuestion | undefined, area: string) {
     country: question.country,
     place: question.place,
     x: question.map_x,
-    y: question.map_y == null ? null : question.map_y + europeOffset,
+    y: question.map_y,
   };
 }
 
