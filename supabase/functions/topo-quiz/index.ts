@@ -88,7 +88,16 @@ Deno.serve(async (req: Request) => {
       const rows = await db(
         `topo_questions?select=id,kind,prompt,answers,correct_index,hint,country,place,map_x,map_y&area=eq.${encodeURIComponent(area)}&enabled=eq.true`,
       ) as QuizQuestion[];
-      const deck = shuffle(rows).slice(0, 20);
+      const deck = shuffle(rows).slice(0, 20).map((question) => {
+        if (question.kind !== "multiple_choice" || !Array.isArray(question.answers)) return question;
+        const correctAnswer = question.answers[question.correct_index ?? 0];
+        const answers = shuffle(question.answers);
+        return {
+          ...question,
+          answers,
+          correct_index: answers.indexOf(correctAnswer),
+        };
+      });
       if (!deck.length) return response({ error: "Er zijn nog geen vragen voor dit gebied." }, 404);
 
       const created = await db("topo_quiz_sessions?select=id,area", {
