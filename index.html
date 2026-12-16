@@ -574,9 +574,17 @@ body { background: #f5f4ee; }
 .leaderboard-submit button { min-height: 38px; padding: 8px 13px; border: 0; border-radius: 8px; background: #42734d; color: white; font: 700 11px "DM Sans", sans-serif; cursor: pointer; }
 @media (max-width: 650px) { .leaderboard { margin-top: 22px; padding: 16px; } .leaderboard-heading h2 { font-size: 21px; } .leaderboard-heading label { display: grid; gap: 4px; } .leaderboard-area { min-width: 120px; } .leaderboard-submit { flex-wrap: wrap; } }
 
-    </style>
+    #maintenance-screen { position:fixed; inset:0; z-index:999999; display:grid; place-items:center; padding:24px; background:#050505; color:#f4f4f4; text-align:center; font-family:Arial,sans-serif; }
+  #maintenance-screen[hidden] { display:none !important; }
+  #maintenance-screen .maintenance-card { width:min(520px,100%); }
+  #maintenance-screen h1 { margin:0 0 12px; font-size:clamp(28px,6vw,42px); }
+  #maintenance-screen p { margin:0; color:#bdbdbd; line-height:1.6; }
+  </style>
   </head>
   <body>
+    <div id="maintenance-screen" role="status" aria-live="polite">
+      <div class="maintenance-card"><h1>Even offline</h1><p id="maintenance-message">De websitecontrole wordt uitgevoerd…</p></div>
+    </div>
     <header class="site-header">
       <a class="brand" href="#" aria-label="TopoWereld startpagina">
         <span class="brand-mark" aria-hidden="true">T</span>
@@ -1172,6 +1180,29 @@ const PLAYER_NAME_KEY = "topowereld-player-name-v1";
 // Fill these with the Project URL and publishable key from Supabase.
 const LEADERBOARD_SUPABASE_URL = "https://nrrtsohocymezcjjxmuu.supabase.co";
 const LEADERBOARD_SUPABASE_KEY = "sb_publishable_qgefxjD7VPCrckWDc40KRw_kEQfYe1t";
+const maintenanceScreen = document.querySelector("#maintenance-screen");
+const maintenanceMessage = document.querySelector("#maintenance-message");
+async function checkMaintenanceMode() {
+  try {
+    const response = await fetch(`${LEADERBOARD_SUPABASE_URL}/rest/v1/site_status?select=maintenance_enabled,maintenance_message&id=eq.true`, {
+      headers: { apikey: LEADERBOARD_SUPABASE_KEY }
+    });
+    if (!response.ok) throw new Error("Onderhoudsstatus niet beschikbaar");
+    const rows = await response.json();
+    const status = rows?.[0];
+    if (status?.maintenance_enabled) {
+      maintenanceMessage.textContent = status.maintenance_message || "Website tijdelijk niet beschikbaar wegens onderhoud. Probeer het later opnieuw.";
+      maintenanceScreen.hidden = false;
+    } else {
+      maintenanceScreen.hidden = true;
+    }
+  } catch {
+    // A temporary database/network issue must not accidentally lock visitors out.
+    maintenanceScreen.hidden = true;
+  }
+}
+checkMaintenanceMode();
+window.setInterval(checkMaintenanceMode, 10000);
 const dialog = document.querySelector(".quiz-dialog");
 const fullscreenButton = document.querySelector(".fullscreen-toggle");
 const areaSelect = document.querySelector(".game-area-select");
