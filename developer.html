@@ -218,6 +218,7 @@
     const maintenanceMessageInput = document.querySelector("#maintenance-message-input");
     const maintenanceEnableButton = document.querySelector("#maintenance-enable");
     const maintenanceDisableButton = document.querySelector("#maintenance-disable");
+    let maintenanceEnabled = false;
     function resizeCalibrationMarker() {
       const scale = mapCalibrationZoom.getScale();
       mapCalibrationMarker.setAttribute("r", Math.max(3, 12 / scale));
@@ -377,6 +378,7 @@
     }
     function renderMaintenanceStatus(status) {
       const enabled = Boolean(status?.maintenance_enabled);
+      maintenanceEnabled = enabled;
       maintenanceStatus.textContent = enabled ? "NOODSTOP ACTIEF — website staat op zwart" : "Website is online";
       maintenanceStatus.style.color = enabled ? "#a14f3c" : "#376a43";
       if (status?.maintenance_message) maintenanceMessageInput.value = status.maintenance_message;
@@ -401,8 +403,8 @@
         maintenanceStatus.textContent = "Opslaan mislukt";
         announce(error.message || "De noodstop kon niet worden aangepast.", true);
       } finally {
-        maintenanceEnableButton.disabled = false;
-        maintenanceDisableButton.disabled = false;
+        maintenanceEnableButton.disabled = maintenanceEnabled;
+        maintenanceDisableButton.disabled = !maintenanceEnabled;
       }
     }
     maintenanceEnableButton.addEventListener("click", () => setMaintenanceMode(true));
