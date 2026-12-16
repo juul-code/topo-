@@ -159,7 +159,7 @@ Deno.serve(async (req: Request) => {
         if (!Number.isFinite(x) || !Number.isFinite(y) || x < -1000 || x > 2000 || y < -1000 || y > 2000) {
           isCorrect = false;
         } else {
-          const expectedY = Number(question.map_y) + (session.area === "Europa" ? 12 : 0);
+          const expectedY = Number(question.map_y);
           distance = Math.hypot(x - Number(question.map_x), y - expectedY);
           isCorrect = isCorrect && distance <= 24;
         }
@@ -223,7 +223,7 @@ Deno.serve(async (req: Request) => {
           : question.answers[question.correct_index ?? 0],
         correctIndex: question.correct_index,
         correctX: question.map_x,
-        correctY: question.map_y == null ? null : question.map_y + (session.area === "Europa" ? 12 : 0),
+        correctY: question.map_y,
         nextIndex,
         nextQuestion: finished ? null : publicQuestion(deck[nextIndex], session.area),
       });
