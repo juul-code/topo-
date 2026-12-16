@@ -1521,8 +1521,7 @@ function getMapLocationX(location) {
 }
 
 function getMapLocationY(location) {
-  const europeZoomOffset = worldMap.classList.contains("world-map--europe") ? 12 : 0;
-  return location.y + (Number(mapLocationAdjustments[location.country]?.y) || 0) + europeZoomOffset;
+  return location.y + (Number(mapLocationAdjustments[location.country]?.y) || 0);
 }
 
 function chooseMapLocation(event) {
