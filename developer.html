@@ -114,6 +114,19 @@
 
     <div id="admin-content" hidden>
 
+    <section class="panel" aria-labelledby="maintenance-title">
+      <div class="panel-heading">
+        <div><h2 id="maintenance-title">Noodstop website</h2><p class="subtle">Zet de openbare website tijdelijk op zwart bij een bug. Alleen beheerders kunnen dit aanpassen.</p></div>
+        <span id="maintenance-status" role="status" aria-live="polite">Status laden…</span>
+      </div>
+      <label class="full">Bericht voor bezoekers<textarea id="maintenance-message-input" maxlength="240">Website tijdelijk niet beschikbaar wegens onderhoud. Probeer het later opnieuw.</textarea></label>
+      <div class="buttons">
+        <button type="button" class="danger" id="maintenance-enable">Website tijdelijk zwart maken</button>
+        <button type="button" class="primary" id="maintenance-disable">Website weer openen</button>
+      </div>
+      <p class="subtle">De wijziging wordt centraal opgeslagen. Bezoekers zien de nieuwe status uiterlijk binnen 10 seconden.</p>
+    </section>
+
     <section class="panel" aria-labelledby="question-title">
       <div class="panel-heading"><div><h2 id="question-title">Vraag maken</h2><p class="subtle">Een eigen vraag vervangt automatisch een gegenereerde herformulering; de quiz houdt 400 items per gebied.</p></div><button type="button" class="lock-button" id="lock-button">Vergrendelen</button></div>
       <form id="question-form" method="post" onsubmit="return false;">
@@ -201,6 +214,10 @@
     const mapCalibrationXValue = document.querySelector("#map-calibration-x-value");
     const mapCalibrationYValue = document.querySelector("#map-calibration-y-value");
     const mapCalibrationStatus = document.querySelector("#map-calibration-status");
+    const maintenanceStatus = document.querySelector("#maintenance-status");
+    const maintenanceMessageInput = document.querySelector("#maintenance-message-input");
+    const maintenanceEnableButton = document.querySelector("#maintenance-enable");
+    const maintenanceDisableButton = document.querySelector("#maintenance-disable");
     function resizeCalibrationMarker() {
       const scale = mapCalibrationZoom.getScale();
       mapCalibrationMarker.setAttribute("r", Math.max(3, 12 / scale));
@@ -330,11 +347,13 @@
       return raw ? JSON.parse(raw) : null;
     }
     async function loadAdminData() {
-      const [questionRows, scoreRows, mapRows] = await Promise.all([
+      const [questionRows, scoreRows, mapRows, siteRows] = await Promise.all([
         adminRequest("topo_questions?select=id,area,prompt,answers,correct_index,hint,is_custom&is_custom=eq.true&order=created_at.desc"),
         adminRequest("leaderboard_scores?select=id,area,name,score,created_at&order=score.desc&limit=1000"),
-        adminRequest("topo_questions?select=country,map_x,map_y&kind=eq.map")
+        adminRequest("topo_questions?select=country,map_x,map_y&kind=eq.map"),
+        adminRequest("site_status?select=maintenance_enabled,maintenance_message&id=eq.true")
       ]);
+      renderMaintenanceStatus(siteRows?.[0]);
       questions = (questionRows || []).map((item) => ({
         id: item.id, area: item.area, question: item.prompt,
         answers: item.answers, correct: item.correct_index, hint: item.hint || ""
@@ -356,6 +375,39 @@
       renderScores();
       renderMapCalibration();
     }
+    function renderMaintenanceStatus(status) {
+      const enabled = Boolean(status?.maintenance_enabled);
+      maintenanceStatus.textContent = enabled ? "NOODSTOP ACTIEF — website staat op zwart" : "Website is online";
+      maintenanceStatus.style.color = enabled ? "#a14f3c" : "#376a43";
+      if (status?.maintenance_message) maintenanceMessageInput.value = status.maintenance_message;
+      maintenanceEnableButton.disabled = enabled;
+      maintenanceDisableButton.disabled = !enabled;
+    }
+    async function setMaintenanceMode(enabled) {
+      if (enabled && !confirm("Weet je zeker dat je de openbare website tijdelijk zwart wilt maken?")) return;
+      maintenanceEnableButton.disabled = true;
+      maintenanceDisableButton.disabled = true;
+      maintenanceStatus.textContent = "Opslaan…";
+      try {
+        const message = maintenanceMessageInput.value.trim() || "Website tijdelijk niet beschikbaar wegens onderhoud. Probeer het later opnieuw.";
+        const rows = await adminRequest("site_status?id=eq.true", {
+          method: "PATCH",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify({ maintenance_enabled: enabled, maintenance_message: message, updated_at: new Date().toISOString() })
+        });
+        renderMaintenanceStatus(rows?.[0] || { maintenance_enabled: enabled, maintenance_message: message });
+        announce(enabled ? "Noodstop ingeschakeld. De website gaat voor bezoekers op zwart." : "Website weer geopend.");
+      } catch (error) {
+        maintenanceStatus.textContent = "Opslaan mislukt";
+        announce(error.message || "De noodstop kon niet worden aangepast.", true);
+      } finally {
+        maintenanceEnableButton.disabled = false;
+        maintenanceDisableButton.disabled = false;
+      }
+    }
+    maintenanceEnableButton.addEventListener("click", () => setMaintenanceMode(true));
+    maintenanceDisableButton.addEventListener("click", () => setMaintenanceMode(false));
+
     async function unlockAdmin() {
       await loadAdminData();
       unlocked = true;
