@@ -247,7 +247,12 @@ Deno.serve(async (req: Request) => {
           p_player_name: String(body.name || "Speler").trim().slice(0, 24) || "Speler",
         }),
       });
-      return response({ saved: true, score: submitted?.[0]?.score ?? session.score });
+      const result = submitted?.[0];
+      return response({
+        saved: Boolean(result?.saved),
+        score: result?.score ?? session.score,
+        personalBest: result?.personal_best ?? result?.score ?? session.score,
+      });
     }
 
     return response({ error: "Onbekende actie." }, 400);
