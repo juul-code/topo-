@@ -178,6 +178,15 @@
       <div class="buttons"><button class="danger" id="reset-leaderboard" type="button">Leaderboard en records resetten</button></div>
     </section>
     
+    <section class="panel" aria-labelledby="forbidden-names-title">
+      <div class="panel-heading"><div><h2 id="forbidden-names-title">Verboden namen</h2><p class="subtle">Deze namen mogen spelers niet gebruiken op het leaderboard. Hoofdletters en spaties aan het begin/einde maken geen verschil.</p></div></div>
+      <form id="forbidden-name-form" class="field-grid" method="post" onsubmit="return false;">
+        <label>Naam blokkeren<input id="forbidden-name-input" maxlength="24" required placeholder="Bijvoorbeeld: beheerder"></label>
+        <div class="buttons"><button class="primary" type="submit">Naam toevoegen</button></div>
+      </form>
+      <div class="list" id="forbidden-name-list"></div>
+    </section>
+
     </div>
   </main>
   <script src="map-locations.js"></script>
@@ -348,11 +357,12 @@
       return raw ? JSON.parse(raw) : null;
     }
     async function loadAdminData() {
-      const [questionRows, scoreRows, mapRows, siteRows] = await Promise.all([
+      const [questionRows, scoreRows, mapRows, siteRows, forbiddenRows] = await Promise.all([
         adminRequest("topo_questions?select=id,area,prompt,answers,correct_index,hint,is_custom&is_custom=eq.true&order=created_at.desc"),
         adminRequest("leaderboard_scores?select=id,area,name,score,created_at&order=score.desc&limit=1000"),
         adminRequest("topo_questions?select=country,map_x,map_y&kind=eq.map"),
-        adminRequest("site_status?select=maintenance_enabled,maintenance_message&id=eq.true")
+        adminRequest("site_status?select=maintenance_enabled,maintenance_message&id=eq.true"),
+        adminRequest("topo_forbidden_names?select=id,name&order=name.asc")
       ]);
       renderMaintenanceStatus(siteRows?.[0]);
       questions = (questionRows || []).map((item) => ({
@@ -374,6 +384,7 @@
       }
       renderQuestions();
       renderScores();
+      renderForbiddenNames(forbiddenRows || []);
       renderMapCalibration();
     }
     function renderMaintenanceStatus(status) {
@@ -710,6 +721,72 @@
         leaderboardList.append(row);
       });
     }
+    const forbiddenNameForm = document.querySelector("#forbidden-name-form");
+    const forbiddenNameInput = document.querySelector("#forbidden-name-input");
+    const forbiddenNameList = document.querySelector("#forbidden-name-list");
+    let forbiddenNames = [];
+    function renderForbiddenNames(rows = forbiddenNames) {
+      forbiddenNames = rows;
+      forbiddenNameList.replaceChildren();
+      if (!rows.length) {
+        const empty = document.createElement("p");
+        empty.className = "empty";
+        empty.textContent = "Er zijn nog geen namen geblokkeerd.";
+        forbiddenNameList.append(empty);
+        return;
+      }
+      rows.forEach((entry) => {
+        const row = document.createElement("div");
+        row.className = "question-row";
+        const label = document.createElement("strong");
+        label.textContent = entry.name;
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "danger";
+        remove.textContent = "Verwijderen";
+        remove.addEventListener("click", async () => {
+          remove.disabled = true;
+          try {
+            await adminRequest(`topo_forbidden_names?id=eq.${entry.id}`, { method: "DELETE" });
+            forbiddenNames = forbiddenNames.filter((item) => item.id !== entry.id);
+            renderForbiddenNames();
+            announce(`De naam "${entry.name}" is niet langer geblokkeerd.`);
+          } catch (error) {
+            remove.disabled = false;
+            announce(error.message || "Naam verwijderen is niet gelukt.", true);
+          }
+        });
+        row.append(label, remove);
+        forbiddenNameList.append(row);
+      });
+    }
+    forbiddenNameForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const name = forbiddenNameInput.value.trim().slice(0, 24);
+      if (!name) return;
+      if (forbiddenNames.some((item) => item.name.trim().toLocaleLowerCase() === name.toLocaleLowerCase())) {
+        announce("Deze naam staat al op de lijst.", true);
+        return;
+      }
+      const button = forbiddenNameForm.querySelector("button");
+      button.disabled = true;
+      try {
+        await adminRequest("topo_forbidden_names", {
+          method: "POST",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify({ name })
+        });
+        const rows = await adminRequest("topo_forbidden_names?select=id,name&order=name.asc");
+        renderForbiddenNames(rows || []);
+        forbiddenNameInput.value = "";
+        announce(`De naam "${name}" is geblokkeerd.`);
+      } catch (error) {
+        announce(error.message || "Naam toevoegen is niet gelukt.", true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+
     leaderboardFilter.addEventListener("change", renderScores);
     document.querySelector("#reset-leaderboard").addEventListener("click", () => {
       if (!confirm("Alle leaderboard-scores en quizrecords wissen?")) return;
