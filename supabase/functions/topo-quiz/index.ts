@@ -240,11 +240,16 @@ Deno.serve(async (req: Request) => {
     if (action === "finish") {
       if (!session.finished_at) return response({ error: "Rond eerst de quiz af." }, 409);
       if (session.leaderboard_submitted_at) return response({ error: "Deze score is al ingediend." }, 409);
+      const submittedName = String(body.name || "Speler").trim().slice(0, 24) || "Speler";
+      const blockedNames = await db(`topo_forbidden_names?select=id&normalized_name=eq.${encodeURIComponent(submittedName.toLowerCase())}&limit=1`);
+      if (blockedNames?.length) {
+        return response({ error: "Deze naam mag je niet gebruiken. Kies een andere naam." }, 400);
+      }
       const submitted = await db("rpc/submit_topo_score", {
         method: "POST",
         body: JSON.stringify({
           p_session_id: sessionId,
-          p_player_name: String(body.name || "Speler").trim().slice(0, 24) || "Speler",
+          p_player_name: submittedName,
         }),
       });
       const result = submitted?.[0];
