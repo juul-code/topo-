@@ -155,7 +155,8 @@ Deno.serve(async (req: Request) => {
 
       const elapsed = Math.max(0, (Date.now() - new Date(session.question_started_at).getTime()) / 1000);
       const remaining = Math.max(0, QUESTION_SECONDS - Math.floor(elapsed));
-      let isCorrect = elapsed <= QUESTION_SECONDS;
+      // The quiz has one overall 60-second limit; taking longer than 15 seconds on a question must not turn a correct answer into a wrong one.
+      let isCorrect = true;
       let distance = 0;
 
       if (question.kind === "multiple_choice") {
