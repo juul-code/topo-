@@ -79,6 +79,16 @@
     .slider-label { display:flex; justify-content:space-between; gap:12px; }
     input[type="range"] { min-height:24px; padding:0; accent-color:var(--green); }
     .map-status { min-height:20px; margin:4px 0 0; color:var(--green); font-size:12px; }
+
+    .admin-tabs { display:flex; flex-wrap:wrap; gap:8px; margin:18px 0 6px; }
+    .admin-tabs button[aria-selected="true"] { border-color:var(--green); background:var(--green); color:#fff; }
+    #bug-reports-panel[hidden], #admin-main-content[hidden] { display:none !important; }
+    .bug-report-row { display:grid; gap:9px; padding:16px; border:1px solid var(--line); border-radius:11px; background:#fcfdfb; }
+    .bug-report-top { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; }
+    .bug-report-description { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+    .bug-report-meta { color:var(--muted); font-size:12px; }
+    .bug-report-actions { display:flex; flex-wrap:wrap; gap:8px; }
+
     @media (max-width:700px) {
       header { padding:20px 18px; }
       main { width:calc(100% - 22px); margin-top:22px; }
@@ -113,6 +123,11 @@
     </section>
 
     <div id="admin-content" hidden>
+    <nav class="admin-tabs" aria-label="Beheertabs">
+      <button type="button" class="primary" id="admin-tab-main" aria-selected="true">Beheer</button>
+      <button type="button" id="admin-tab-bugs" aria-selected="false">Bug reports <span id="bug-report-count"></span></button>
+    </nav>
+    <div id="admin-main-content">
 
     <section class="panel" aria-labelledby="maintenance-title">
       <div class="panel-heading">
@@ -187,6 +202,15 @@
       <div class="list" id="forbidden-name-list"></div>
     </section>
 
+    </div>
+    <section class="panel" id="bug-reports-panel" aria-labelledby="bug-reports-title" hidden>
+      <div class="panel-heading">
+        <div><h2 id="bug-reports-title">Bug reports</h2><p class="subtle">Meldingen van bezoekers. Alleen beheerders kunnen deze bekijken en beheren.</p></div>
+        <label class="inline-filter">Status<select id="bug-report-filter"><option value="all">Alle meldingen</option><option value="open">Open</option><option value="in_progress">In behandeling</option><option value="resolved">Opgelost</option></select></label>
+      </div>
+      <div class="list" id="bug-report-list"></div>
+      <div class="buttons"><button type="button" id="refresh-bug-reports">Vernieuwen</button></div>
+    </section>
     </div>
   </main>
   <script src="map-locations.js"></script>
@@ -357,12 +381,13 @@
       return raw ? JSON.parse(raw) : null;
     }
     async function loadAdminData() {
-      const [questionRows, scoreRows, mapRows, siteRows, forbiddenRows] = await Promise.all([
+      const [questionRows, scoreRows, mapRows, siteRows, forbiddenRows, bugReportRows] = await Promise.all([
         adminRequest("topo_questions?select=id,area,prompt,answers,correct_index,hint,is_custom&is_custom=eq.true&order=created_at.desc"),
         adminRequest("leaderboard_scores?select=id,area,name,score,created_at&order=score.desc&limit=1000"),
         adminRequest("topo_questions?select=country,map_x,map_y&kind=eq.map"),
         adminRequest("site_status?select=maintenance_enabled,maintenance_message&id=eq.true"),
-        adminRequest("topo_forbidden_names?select=id,name&order=name.asc")
+        adminRequest("topo_forbidden_names?select=id,name&order=name.asc"),
+        adminRequest("topo_bug_reports?select=id,category,description,page_url,status,created_at,resolved_at&order=created_at.desc&limit=200")
       ]);
       renderMaintenanceStatus(siteRows?.[0]);
       questions = (questionRows || []).map((item) => ({
@@ -385,6 +410,7 @@
       renderQuestions();
       renderScores();
       renderForbiddenNames(forbiddenRows || []);
+      renderBugReports(bugReportRows || []);
       renderMapCalibration();
     }
     function renderMaintenanceStatus(status) {
@@ -793,6 +819,119 @@
       scores = [];
       saveScores();
     });
+
+    const bugReportList = document.querySelector("#bug-report-list");
+    const bugReportFilter = document.querySelector("#bug-report-filter");
+    const bugReportCount = document.querySelector("#bug-report-count");
+    let bugReports = [];
+
+    function renderBugReports(rows = bugReports) {
+      bugReports = rows;
+      const openCount = rows.filter((item) => item.status !== "resolved").length;
+      bugReportCount.textContent = openCount ? `(${openCount})` : "";
+      const filter = bugReportFilter.value;
+      const visible = rows.filter((item) => filter === "all" || item.status === filter);
+      bugReportList.replaceChildren();
+      if (!visible.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.textContent = filter === "all" ? "Er zijn nog geen bug reports gemeld." : "Geen meldingen met deze status.";
+        bugReportList.append(empty);
+        return;
+      }
+      visible.forEach((item) => {
+        const row = document.createElement("article");
+        row.className = "bug-report-row";
+        const top = document.createElement("div");
+        top.className = "bug-report-top";
+        const title = document.createElement("strong");
+        title.textContent = item.category;
+        const status = document.createElement("span");
+        status.className = "bug-report-meta";
+        status.textContent = item.status === "resolved" ? "Opgelost" : item.status === "in_progress" ? "In behandeling" : "Open";
+        top.append(title, status);
+        const description = document.createElement("p");
+        description.className = "bug-report-description";
+        description.textContent = item.description;
+        const meta = document.createElement("div");
+        meta.className = "bug-report-meta";
+        const date = new Date(item.created_at);
+        meta.textContent = `Gemeld op ${date.toLocaleString("nl-NL")}${item.page_url ? " · " + item.page_url : ""}`;
+        const actions = document.createElement("div");
+        actions.className = "bug-report-actions";
+        const progress = document.createElement("button");
+        progress.type = "button";
+        progress.textContent = item.status === "in_progress" ? "Terug naar open" : "In behandeling";
+        progress.addEventListener("click", () => updateBugReport(item, item.status === "in_progress" ? "open" : "in_progress"));
+        const resolve = document.createElement("button");
+        resolve.type = "button";
+        resolve.className = "primary";
+        resolve.textContent = item.status === "resolved" ? "Weer openen" : "Opgelost";
+        resolve.addEventListener("click", () => updateBugReport(item, item.status === "resolved" ? "open" : "resolved"));
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "danger";
+        remove.textContent = "Verwijderen";
+        remove.addEventListener("click", async () => {
+          if (!confirm("Deze bugmelding definitief verwijderen?")) return;
+          remove.disabled = true;
+          try {
+            await adminRequest(`topo_bug_reports?id=eq.${item.id}`, { method: "DELETE" });
+            bugReports = bugReports.filter((entry) => entry.id !== item.id);
+            renderBugReports();
+            announce("Bug report verwijderd.");
+          } catch (error) {
+            remove.disabled = false;
+            announce(error.message || "Bug report verwijderen is niet gelukt.", true);
+          }
+        });
+        actions.append(progress, resolve, remove);
+        row.append(top, description, meta, actions);
+        bugReportList.append(row);
+      });
+    }
+    async function updateBugReport(item, status) {
+      try {
+        await adminRequest(`topo_bug_reports?id=eq.${item.id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ status, resolved_at: status === "resolved" ? new Date().toISOString() : null })
+        });
+        item.status = status;
+        item.resolved_at = status === "resolved" ? new Date().toISOString() : null;
+        renderBugReports();
+        announce("Bug report bijgewerkt.");
+      } catch (error) {
+        announce(error.message || "Bug report bijwerken is niet gelukt.", true);
+      }
+    }
+    async function refreshBugReports() {
+      try {
+        const rows = await adminRequest("topo_bug_reports?select=id,category,description,page_url,status,created_at,resolved_at&order=created_at.desc&limit=200");
+        renderBugReports(rows || []);
+        announce("Bug reports vernieuwd.");
+      } catch (error) {
+        announce(error.message || "Bug reports laden is niet gelukt.", true);
+      }
+    }
+    document.querySelector("#refresh-bug-reports").addEventListener("click", refreshBugReports);
+    bugReportFilter.addEventListener("change", () => renderBugReports());
+    const adminTabMain = document.querySelector("#admin-tab-main");
+    const adminTabBugs = document.querySelector("#admin-tab-bugs");
+    const adminMainContent = document.querySelector("#admin-main-content");
+    const bugReportsPanel = document.querySelector("#bug-reports-panel");
+    function selectAdminTab(tab) {
+      const showBugs = tab === "bugs";
+      adminMainContent.hidden = showBugs;
+      bugReportsPanel.hidden = !showBugs;
+      adminTabMain.setAttribute("aria-selected", String(!showBugs));
+      adminTabBugs.setAttribute("aria-selected", String(showBugs));
+      adminTabMain.classList.toggle("primary", !showBugs);
+      adminTabBugs.classList.toggle("primary", showBugs);
+      if (showBugs) refreshBugReports();
+    }
+    adminTabMain.addEventListener("click", () => selectAdminTab("main"));
+    adminTabBugs.addEventListener("click", () => selectAdminTab("bugs"));
+
     restoreAdminSession();
   </script>
 </body>
