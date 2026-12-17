@@ -87,6 +87,10 @@
     .bug-report-top { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; }
     .bug-report-description { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
     .bug-report-meta { color:var(--muted); font-size:12px; }
+
+    .bug-report-ai { display:grid; gap:7px; padding:12px; border-radius:9px; background:#f0f5ef; border:1px solid #dce8da; }
+    .bug-report-ai-text { white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; line-height:1.55; }
+
     .bug-report-actions { display:flex; flex-wrap:wrap; gap:8px; }
 
     @media (max-width:700px) {
@@ -387,7 +391,7 @@
         adminRequest("topo_questions?select=country,map_x,map_y&kind=eq.map"),
         adminRequest("site_status?select=maintenance_enabled,maintenance_message&id=eq.true"),
         adminRequest("topo_forbidden_names?select=id,name&order=name.asc"),
-        adminRequest("topo_bug_reports?select=id,category,description,page_url,status,created_at,resolved_at&order=created_at.desc&limit=200")
+        adminRequest("topo_bug_reports?select=id,category,description,page_url,status,created_at,resolved_at,ai_status,ai_analysis,ai_reviewed_at&order=created_at.desc&limit=200")
       ]);
       renderMaintenanceStatus(siteRows?.[0]);
       questions = (questionRows || []).map((item) => ({
@@ -857,8 +861,24 @@
         meta.className = "bug-report-meta";
         const date = new Date(item.created_at);
         meta.textContent = `Gemeld op ${date.toLocaleString("nl-NL")}${item.page_url ? " · " + item.page_url : ""}`;
+        const aiBox = document.createElement("div");
+        aiBox.className = "bug-report-ai";
+        if (item.ai_analysis) {
+          const resultTitle = document.createElement("strong");
+          resultTitle.textContent = item.ai_status === "completed" ? "AI-analyse" : "AI-status";
+          const resultText = document.createElement("div");
+          resultText.className = "bug-report-ai-text";
+          resultText.textContent = item.ai_analysis;
+          aiBox.append(resultTitle, resultText);
+        }
         const actions = document.createElement("div");
         actions.className = "bug-report-actions";
+        const aiButton = document.createElement("button");
+        aiButton.type = "button";
+        aiButton.className = "primary";
+        aiButton.textContent = item.ai_status === "analyzing" ? "AI onderzoekt…" : item.ai_status === "completed" ? "Opnieuw onderzoeken" : "AI laten onderzoeken";
+        aiButton.disabled = item.ai_status === "analyzing";
+        aiButton.addEventListener("click", () => runBugAiReview(item, aiButton, aiBox));
         const progress = document.createElement("button");
         progress.type = "button";
         progress.textContent = item.status === "in_progress" ? "Terug naar open" : "In behandeling";
@@ -885,11 +905,52 @@
             announce(error.message || "Bug report verwijderen is niet gelukt.", true);
           }
         });
-        actions.append(progress, resolve, remove);
-        row.append(top, description, meta, actions);
+        actions.append(aiButton, progress, resolve, remove);
+        row.append(top, description, meta, aiBox, actions);
         bugReportList.append(row);
       });
     }
+
+    async function runBugAiReview(item, button, aiBox) {
+      button.disabled = true;
+      button.textContent = "AI onderzoekt…";
+      aiBox.replaceChildren();
+      const loading = document.createElement("span");
+      loading.textContent = "De AI bekijkt de melding en relevante broncode…";
+      aiBox.append(loading);
+      try {
+        const response = await fetch(`${SUPABASE_URL}/functions/v1/topo-ai-bug-review`, {
+          method: "POST",
+          headers: {
+            apikey: SUPABASE_KEY,
+            Authorization: `Bearer ${adminAccessToken}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ reportId: item.id })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "AI-onderzoek is niet gelukt.");
+        item.ai_status = "completed";
+        item.ai_analysis = result.analysis;
+        item.ai_reviewed_at = new Date().toISOString();
+        const heading = document.createElement("strong");
+        heading.textContent = "AI-analyse";
+        const output = document.createElement("div");
+        output.className = "bug-report-ai-text";
+        output.textContent = result.analysis;
+        aiBox.replaceChildren(heading, output);
+        button.textContent = "Opnieuw onderzoeken";
+        announce("AI-analyse klaar. Controleer de voorgestelde oplossing voordat je iets aanpast.");
+      } catch (error) {
+        item.ai_status = "error";
+        aiBox.textContent = error.message || "AI-onderzoek is niet gelukt.";
+        button.textContent = "Opnieuw proberen";
+        announce(error.message || "AI-onderzoek is niet gelukt.", true);
+      } finally {
+        button.disabled = false;
+      }
+    }
+
     async function updateBugReport(item, status) {
       try {
         await adminRequest(`topo_bug_reports?id=eq.${item.id}`, {
@@ -906,7 +967,7 @@
     }
     async function refreshBugReports() {
       try {
-        const rows = await adminRequest("topo_bug_reports?select=id,category,description,page_url,status,created_at,resolved_at&order=created_at.desc&limit=200");
+        const rows = await adminRequest("topo_bug_reports?select=id,category,description,page_url,status,created_at,resolved_at,ai_status,ai_analysis,ai_reviewed_at&order=created_at.desc&limit=200");
         renderBugReports(rows || []);
         announce("Bug reports vernieuwd.");
       } catch (error) {
