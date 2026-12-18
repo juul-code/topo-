@@ -209,7 +209,7 @@
     </div>
     <section class="panel" id="bug-reports-panel" aria-labelledby="bug-reports-title" hidden>
       <div class="panel-heading">
-        <div><h2 id="bug-reports-title">Bug reports</h2><p class="subtle">Meldingen van bezoekers. Alleen beheerders kunnen deze bekijken en beheren.</p></div>
+        <div><h2 id="bug-reports-title">Bug reports</h2><p class="subtle">Meldingen van bezoekers. Gebruik de gratis automatische controle voor een eerste diagnose.</p></div>
         <label class="inline-filter">Status<select id="bug-report-filter"><option value="all">Alle meldingen</option><option value="open">Open</option><option value="in_progress">In behandeling</option><option value="resolved">Opgelost</option></select></label>
       </div>
       <div class="list" id="bug-report-list"></div>
@@ -865,7 +865,7 @@
         aiBox.className = "bug-report-ai";
         if (item.ai_analysis) {
           const resultTitle = document.createElement("strong");
-          resultTitle.textContent = item.ai_status === "completed" ? "AI-analyse" : "AI-status";
+          resultTitle.textContent = item.ai_status === "completed" ? "Automatische analyse" : "Analyse-status";
           const resultText = document.createElement("div");
           resultText.className = "bug-report-ai-text";
           resultText.textContent = item.ai_analysis;
@@ -876,7 +876,7 @@
         const aiButton = document.createElement("button");
         aiButton.type = "button";
         aiButton.className = "primary";
-        aiButton.textContent = item.ai_status === "analyzing" ? "AI onderzoekt…" : item.ai_status === "completed" ? "Opnieuw onderzoeken" : "AI laten onderzoeken";
+        aiButton.textContent = item.ai_status === "analyzing" ? "Analyseert…" : item.ai_status === "completed" ? "Opnieuw analyseren" : "Automatisch analyseren";
         aiButton.disabled = item.ai_status === "analyzing";
         aiButton.addEventListener("click", () => runBugAiReview(item, aiButton, aiBox));
         const progress = document.createElement("button");
@@ -911,41 +911,76 @@
       });
     }
 
+    function createFreeBugAnalysis(item) {
+      const description = String(item.description || "");
+      const normalized = description.toLocaleLowerCase("nl-NL");
+      const lines = [];
+      const add = (heading, value) => lines.push(heading + "\n" + value);
+
+      add("Samenvatting", `Categorie: ${item.category}. De melding is automatisch gecontroleerd op bekende probleemsignalen.`);
+
+      if (/kaart|locatie|land|stip|punt|plaats|wereldkaart|europa/.test(normalized) || item.category === "Fout op de kaart") {
+        add("Waarschijnlijke oorzaak", "Mogelijk klopt de opgeslagen kaartcoördinaat niet met de zichtbare kaart, of wordt de klikpositie anders omgerekend bij inzoomen. Bij TopoWereld worden kaartantwoorden op de server vergeleken met de opgeslagen X/Y-coördinaten.");
+        add("Hoe te controleren", "Noteer het gevraagde land/de plaats, test dezelfde vraag op normale zoom en ingezoomd, en vergelijk de groene juiste markering met de bedoelde plek. Controleer in het beheerpaneel ook ‘Kaartlocaties afstellen’.");
+        add("Voorgestelde oplossing", "Controleer eerst de markering in ‘Kaartlocaties afstellen’. Pas alleen de X/Y-correctie aan als de groene markering zichtbaar verkeerd staat. Staat de markering goed maar wordt het antwoord fout gerekend, controleer dan de klikcoördinaten en afstandsgrens in topo-quiz.");
+      } else if (/score|punten|record|leaderboard|opslaan|highscore/.test(normalized) || item.category === "Score/leaderboard") {
+        add("Waarschijnlijke oorzaak", "Mogelijk gaat het mis bij het berekenen, indienen of opslaan van de score, of bij de controle op dubbele/verboden namen.");
+        add("Hoe te controleren", "Test met een nieuwe quizsessie en noteer de exacte foutmelding. Controleer daarna of de score in het leaderboard verschijnt en of een bestaande naam of verboden naam wordt gebruikt.");
+        add("Voorgestelde oplossing", "Controleer de serveractie finish en de databasefunctie submit_topo_score. Houd scorevalidatie op de server; vertrouw niet alleen op browsercode.");
+      } else if (/vraag|antwoord|quiz|timer|seconden|vast|laden/.test(normalized) || item.category === "Quiz werkt niet") {
+        add("Waarschijnlijke oorzaak", "Mogelijk zit het probleem in de quizstatus, de timer, het ophalen van de volgende vraag of de verbinding met de quizserver.");
+        add("Hoe te controleren", "Ververs de pagina hard (Ctrl+Shift+R), start een nieuwe quiz en noteer bij welke vraag of actie het misgaat. Kijk in de browserconsole of er netwerkfouten optreden.");
+        add("Voorgestelde oplossing", "Controleer in index.html de vraagweergave en in supabase/functions/topo-quiz/index.ts de bijbehorende serveractie. Controleer ook of de Edge Function actief is.");
+      } else if (/knop|scherm|layout|mobiel|telefoon|kleur|tekst|weergave/.test(normalized) || item.category === "Website/layout") {
+        add("Waarschijnlijke oorzaak", "Mogelijk wordt een element door CSS, schermbreedte of een verborgen/zichtbare status verkeerd weergegeven.");
+        add("Hoe te controleren", "Test op desktop en mobiel, en controleer of het probleem na hard verversen blijft bestaan.");
+        add("Voorgestelde oplossing", "Controleer de CSS-regels en de JavaScript-code die de zichtbaarheid of status van het betreffende element instelt.");
+      } else {
+        add("Waarschijnlijke oorzaak", "De melding past niet duidelijk bij een bekende foutcategorie. Er is meer informatie nodig om de oorzaak betrouwbaar vast te stellen.");
+        add("Hoe te controleren", "Probeer het probleem opnieuw en noteer de exacte stappen, de verwachte uitkomst en wat er daadwerkelijk gebeurt.");
+        add("Voorgestelde oplossing", "Gebruik de categorie en beschrijving om het relevante onderdeel in de websitecode gericht te controleren. Verander nog niets voordat de oorzaak is bevestigd.");
+      }
+
+      if (/offline|verbinding|netwerk|fetch|server/.test(normalized)) {
+        lines.push("Extra controle\nOmdat de melding een verbindingsprobleem noemt: controleer of Supabase bereikbaar is en of de betreffende Edge Function actief is.");
+      }
+      add("Risico / aandachtspunt", "Dit is een gratis, regelgebaseerde eerste controle en geen AI-model. De uitkomst is een aanwijzing, geen bewijs. Controleer de genoemde oorzaak handmatig voordat je code of databasegegevens wijzigt.");
+      return lines.join("\n\n");
+    }
+
     async function runBugAiReview(item, button, aiBox) {
       button.disabled = true;
-      button.textContent = "AI onderzoekt…";
+      button.textContent = "Analyseert…";
       aiBox.replaceChildren();
       const loading = document.createElement("span");
-      loading.textContent = "De AI bekijkt de melding en relevante broncode…";
+      loading.textContent = "De melding wordt lokaal gecontroleerd op bekende foutpatronen…";
       aiBox.append(loading);
       try {
-        const response = await fetch(`${SUPABASE_URL}/functions/v1/topo-ai-bug-review`, {
-          method: "POST",
-          headers: {
-            apikey: SUPABASE_KEY,
-            Authorization: `Bearer ${adminAccessToken}`,
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({ reportId: item.id })
+        const analysis = createFreeBugAnalysis(item);
+        await adminRequest(`topo_bug_reports?id=eq.${item.id}`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            ai_status: "completed",
+            ai_analysis: analysis,
+            ai_reviewed_at: new Date().toISOString()
+          })
         });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error || "AI-onderzoek is niet gelukt.");
         item.ai_status = "completed";
-        item.ai_analysis = result.analysis;
+        item.ai_analysis = analysis;
         item.ai_reviewed_at = new Date().toISOString();
         const heading = document.createElement("strong");
-        heading.textContent = "AI-analyse";
+        heading.textContent = "Gratis automatische analyse";
         const output = document.createElement("div");
         output.className = "bug-report-ai-text";
-        output.textContent = result.analysis;
+        output.textContent = analysis;
         aiBox.replaceChildren(heading, output);
-        button.textContent = "Opnieuw onderzoeken";
-        announce("AI-analyse klaar. Controleer de voorgestelde oplossing voordat je iets aanpast.");
+        button.textContent = "Opnieuw analyseren";
+        announce("Automatische analyse opgeslagen. Dit is patroonherkenning, geen echte AI-codecontrole.");
       } catch (error) {
         item.ai_status = "error";
-        aiBox.textContent = error.message || "AI-onderzoek is niet gelukt.";
+        aiBox.textContent = error.message || "Automatische analyse is niet gelukt.";
         button.textContent = "Opnieuw proberen";
-        announce(error.message || "AI-onderzoek is niet gelukt.", true);
+        announce(error.message || "Automatische analyse is niet gelukt.", true);
       } finally {
         button.disabled = false;
       }
