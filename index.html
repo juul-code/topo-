@@ -1833,7 +1833,7 @@ function renderQuestion() {
     worldMap.style.display = "block";
     worldMap.style.flex = "1 1 auto";
     worldMap.style.minHeight = "0";
-    provinceMapLayer.style.display = "block";
+    provinceMapLayer.style.display = activeArea === "Nederland" ? "block" : "none";
   } else {
     mapArena.style.removeProperty("display");
     worldMap.style.removeProperty("display");
@@ -1847,23 +1847,27 @@ function renderQuestion() {
       ? "450 25 250 190"
       : "0 0 1043 681";
   mapZoom.setBase(mapView);
-  worldMap.classList.toggle("world-map--provinces", isProvinceMapQuestion || isCapitalMapQuestion);
+  worldMap.classList.toggle("world-map--provinces", isProvinceMapQuestion || (isCapitalMapQuestion && activeArea !== "Europa"));
   const showEuropeMap = !isProvinceMapQuestion && activeArea === "Europa";
   mapArena.classList.toggle("world-map-arena--europe", showEuropeMap);
-  mapArena.classList.toggle("world-map-arena--netherlands", isProvinceMapQuestion || isCapitalMapQuestion);
+  mapArena.classList.toggle("world-map-arena--netherlands", isProvinceMapQuestion || (isCapitalMapQuestion && activeArea === "Nederland"));
   worldMap.classList.toggle("world-map--europe", showEuropeMap);
   // Stel de kaartlagen ook direct in; zo kan een oude CSS-klasse nooit
   // de Europese kaart boven op de wereldkaart laten staan.
-  worldMap.querySelector("#world-map-image").style.display = isProvinceMapQuestion || isCapitalMapQuestion || showEuropeMap ? "none" : "block";
+  worldMap.querySelector("#world-map-image").style.display = isProvinceMapQuestion || (isCapitalMapQuestion && activeArea !== "Europa") || showEuropeMap ? "none" : "block";
   worldMap.querySelector("#europe-map-layer").style.display = showEuropeMap ? "inline" : "none";
   mapHint.textContent = isProvinceMapQuestion
     ? "Klik op de provincie die wordt gevraagd."
     : isCapitalMapQuestion
-      ? "De stip geeft een stad aan. Kies de juiste naam."
+      ? (question.dotMode === "country" ? "De stip ligt in een land. Kies het juiste land." : "De stip geeft een hoofdstad aan. Kies de juiste naam.")
       : "Klik op de kaart waar je denkt dat de plek ligt.";
   questionTitle.textContent = question.question;
   quizPrompt.textContent = isMapQuestion
-    ? (isCapitalMapQuestion ? "Hoofdsteden · herken de stad op de kaart" : isProvinceMapQuestion ? `Provinciekaart · zoek ${question.place}` : `Kaartvraag · zoek ${question.place} op de kaart`)
+    ? (isCapitalMapQuestion
+        ? (activeArea === "Europa"
+            ? (question.dotMode === "country" ? "Europa · herken het land bij de stip" : "Europa · herken de hoofdstad bij de stip")
+            : "Hoofdsteden · herken de stad op de kaart")
+        : isProvinceMapQuestion ? `Provinciekaart · zoek ${question.place}` : `Kaartvraag · zoek ${question.place} op de kaart`)
     : isFlagQuestion ? "Vlaggenquiz · kies de juiste vlag" : `Boogschietvraag · op ontdekking in ${activeArea}`;
   areaName.textContent = activeArea.toUpperCase();
   progressLabel.textContent = `Vraag ${questionIndex + 1} van ${quizQuestionTotal}`;
