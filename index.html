@@ -400,6 +400,9 @@ h1, h2, h3, p { margin-top: 0; }
 .map-zoom-controls button:hover { background: white; }
 .world-map { width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
 .world-map--europe .continent-labels, .world-map--provinces .continent-labels { display: none; }
+.world-map--europe #world-map-image { display: none; }
+.world-map--europe #europe-map-image { display: block; }
+.world-map--provinces #world-map-image, .world-map--provinces #europe-map-image { display: none; }
 .world-map--provinces #world-map-image { display: none; }
 .province-map-layer { display: none; }
 .world-map--provinces .province-map-layer { display: block; }
@@ -829,6 +832,7 @@ body { background: #f5f4ee; }
           </div>
           <svg class="world-map" viewBox="0 0 1043 681" role="img" aria-label="Wereldkaart met continenten, landen en oceanen; klik om een plek aan te wijzen">
             <image id="world-map-image" href="country-boundaries-blank.svg?v=20261215-2" x="0" y="0" width="1043" height="681" preserveAspectRatio="none"/>
+            <image id="europe-map-image" href="europe-map.svg?v=20261219-1" x="0" y="0" width="1043" height="681" preserveAspectRatio="none" style="display:none"/>
             <g class="province-map-layer" aria-label="Kaart met de twaalf Nederlandse provincies"></g>
             <g class="continent-labels" aria-hidden="true">
               <text x="194" y="242">NOORD-AMERIKA</text>
@@ -1708,7 +1712,7 @@ function renderQuestion() {
   const mapView = isProvinceMapQuestion
     ? "75 65 870 590"
     : activeArea === "Europa"
-      ? "420 40 365 238"
+      ? "450 25 250 190"
       : "0 0 1043 681";
   mapZoom.setBase(mapView);
   worldMap.classList.toggle("world-map--provinces", isProvinceMapQuestion);
@@ -1976,7 +1980,7 @@ async function startQuiz(area = "Nederland", mode = "all") {
   activeQuizMode = mode;
   areaSelect.value = activeArea;
   const isEuropeQuiz = activeArea === "Europa";
-  mapZoom.setBase(isEuropeQuiz ? "455 65 310 235" : "0 0 1043 681");
+  mapZoom.setBase(isEuropeQuiz ? "450 25 250 190" : "0 0 1043 681");
   worldMap.classList.toggle("world-map--europe", isEuropeQuiz);
   worldMap.classList.remove("world-map--provinces");
   quizSessionId = null;
