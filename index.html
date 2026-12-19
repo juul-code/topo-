@@ -143,6 +143,18 @@ h1, h2, h3, p { margin-top: 0; }
 .site-footer p { margin: 0; color: #879188; font-size: 10px; }
 .footer-copyright { margin-left: auto; color: #9ba49c; font-size: 9px; }
 
+.mode-dialog { width:min(440px,calc(100vw - 28px)); max-width:none; padding:0; border:1px solid #dfe6dc; border-radius:14px; color:var(--ink); background:#fbfcf8; box-shadow:0 20px 70px rgba(20,43,29,.28); }
+.mode-dialog::backdrop { background:rgba(22,39,30,.62); backdrop-filter:blur(3px); }
+.mode-dialog-inner { position:relative; padding:30px; }
+.mode-dialog-kicker { margin:0 0 8px; color:#718276; font-size:10px; font-weight:800; letter-spacing:1.3px; }
+.mode-dialog-inner h2 { margin:0; font-size:25px; }
+.mode-dialog-area { margin:6px 0 20px; color:#6c796f; }
+.mode-options { display:grid; gap:9px; }
+.mode-option { display:flex; align-items:center; gap:11px; width:100%; padding:13px 14px; border:1px solid #dfe5dc; border-radius:8px; background:#fff; color:var(--ink); text-align:left; cursor:pointer; }
+.mode-option[aria-pressed=true] { border-color:#397653; background:#edf4ed; box-shadow:inset 0 0 0 1px #397653; }
+.mode-option span:first-child { width:18px; height:18px; border:1px solid #aeb9ae; border-radius:50%; display:grid; place-items:center; flex:none; }
+.mode-option[aria-pressed=true] span:first-child { border-color:#397653; background:#397653; color:white; }
+.mode-dialog-actions { display:flex; justify-content:flex-end; margin-top:20px; }
 .quiz-dialog { width: min(470px, calc(100vw - 30px)); max-width: none; padding: 0; border: 0; border-radius: 18px; color: var(--ink); background: #fbfcf8; box-shadow: 0 22px 80px rgba(20,43,29,.28); }
 .quiz-dialog::backdrop { background: rgba(22,39,30,.55); backdrop-filter: blur(3px); }
 .dialog-close { position: absolute; z-index: 2; top: 15px; right: 16px; width: 30px; height: 30px; border: 0; border-radius: 50%; color: #6f7d73; background: #eef1eb; font-size: 21px; line-height: 1; }
@@ -763,6 +775,18 @@ body { background: #f5f4ee; }
       </form>
     </dialog>
 
+    <dialog class="mode-dialog" aria-labelledby="mode-dialog-title">
+      <form method="dialog" class="mode-dialog-inner">
+        <button class="dialog-close mode-dialog-close" value="cancel" aria-label="Sluiten">×</button>
+        <p class="mode-dialog-kicker">KIES JE OEFENSTAND</p>
+        <h2 id="mode-dialog-title">Wat wil je oefenen?</h2>
+        <p class="mode-dialog-area"></p>
+        <div class="mode-options"></div>
+        <div class="mode-dialog-actions">
+          <button type="button" class="button button-primary mode-start">Start oefenen →</button>
+        </div>
+      </form>
+    </dialog>
     <dialog class="quiz-dialog" aria-labelledby="quiz-title">
       <button class="fullscreen-toggle" type="button" aria-label="Volledig scherm openen" title="Volledig scherm">⛶</button>
       <button class="dialog-close" type="button" aria-label="Quiz sluiten">×</button>
@@ -1298,6 +1322,69 @@ async function checkMaintenanceMode() {
 checkMaintenanceMode();
 window.setInterval(checkMaintenanceMode, 10000);
 const dialog = document.querySelector(".quiz-dialog");
+const modeDialog = document.querySelector(".mode-dialog");
+const modeOptions = document.querySelector(".mode-options");
+const modeAreaLabel = document.querySelector(".mode-dialog-area");
+const modeStartButton = document.querySelector(".mode-start");
+let selectedModeArea = "Nederland";
+let selectedQuizMode = "all";
+const quizModes = {
+  "Nederland": [
+    ["all","Alles oefenen","Provincies, hoofdsteden en overige vragen"],
+    ["province","Alleen provincies","Oefen de provincies"],
+    ["province_capitals","Provincies en hoofdsteden","Oefen provincies en hun hoofdsteden"]
+  ],
+  "Europa": [
+    ["all","Alles oefenen","Landen, hoofdsteden, rivieren en gebergten"],
+    ["countries","Alleen landen","Wijs het juiste land aan op de kaart"],
+    ["countries_capitals","Landen en hoofdsteden","Landen aanwijzen en hoofdsteden oefenen"],
+    ["rivers","Alleen rivieren","Oefen de Europese rivieren"],
+    ["mountains","Alleen gebergten","Oefen de Europese gebergten"]
+  ],
+  "De wereld": [
+    ["all","Alles oefenen","Landen, hoofdsteden, rivieren en gebergten"],
+    ["countries","Alleen landen","Wijs het juiste land aan op de kaart"],
+    ["countries_capitals","Landen en hoofdsteden","Landen aanwijzen en hoofdsteden oefenen"],
+    ["rivers","Alleen rivieren","Oefen de rivieren van de wereld"],
+    ["mountains","Alleen gebergten","Oefen de gebergten van de wereld"]
+  ]
+};
+function openModeDialog(area) {
+  selectedModeArea = ["Nederland","Europa","De wereld"].includes(area) ? area : "Nederland";
+  selectedQuizMode = "all";
+  modeAreaLabel.textContent = selectedModeArea;
+  modeOptions.replaceChildren();
+  quizModes[selectedModeArea].forEach(([value,title,description]) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "mode-option";
+    button.setAttribute("aria-pressed", value === selectedQuizMode ? "true" : "false");
+    const mark = document.createElement("span");
+    mark.textContent = value === selectedQuizMode ? "✓" : "";
+    const copy = document.createElement("span");
+    copy.innerHTML = "";
+    const strong = document.createElement("strong");
+    strong.textContent = title;
+    const small = document.createElement("small");
+    small.textContent = description;
+    copy.append(strong, document.createElement("br"), small);
+    button.append(mark, copy);
+    button.addEventListener("click", () => {
+      selectedQuizMode = value;
+      modeOptions.querySelectorAll(".mode-option").forEach((item) => {
+        const active = item === button;
+        item.setAttribute("aria-pressed", active ? "true" : "false");
+        item.querySelector("span").textContent = active ? "✓" : "";
+      });
+    });
+    modeOptions.append(button);
+  });
+  if (!modeDialog.open) modeDialog.showModal();
+}
+modeStartButton.addEventListener("click", () => {
+  modeDialog.close();
+  startQuiz(selectedModeArea, selectedQuizMode);
+});
 const fullscreenButton = document.querySelector(".fullscreen-toggle");
 const areaSelect = document.querySelector(".game-area-select");
 const questionTitle = document.querySelector("#quiz-title");
@@ -1332,6 +1419,7 @@ function resizeAnswerMapMarkers() {
 }
 worldMap.addEventListener("topomapzoom", resizeAnswerMapMarkers);
 let activeArea = "Nederland";
+let activeQuizMode = "all";
 let roundQuestions = [];
 let quizSessionId = null;
 let quizQuestionTotal = 0;
@@ -1826,10 +1914,11 @@ function buildQuestionDeck(area) {
   return deck;
 }
 
-async function startQuiz(area = "Nederland") {
+async function startQuiz(area = "Nederland", mode = "all") {
   clearInterval(timerId);
   clearTimeout(shotTimerId);
   activeArea = ["Nederland", "Europa", "De wereld"].includes(area) ? area : "Nederland";
+  activeQuizMode = mode;
   areaSelect.value = activeArea;
   const isEuropeQuiz = activeArea === "Europa";
   mapZoom.setBase(isEuropeQuiz ? "420 20 330 320" : "0 0 1043 681");
@@ -1851,7 +1940,7 @@ async function startQuiz(area = "Nederland") {
   questionTitle.textContent = "Quiz laden…";
   feedback.textContent = "De vragen worden veilig opgehaald.";
   try {
-    const session = await callQuizServer({ action: "start", area: activeArea });
+    const session = await callQuizServer({ action: "start", area: activeArea, mode: activeQuizMode });
     quizSessionId = session.sessionId;
     quizStartedAt = Date.now();
     quizQuestionTotal = session.total;
@@ -1870,16 +1959,16 @@ async function startQuiz(area = "Nederland") {
 document.querySelectorAll("[data-start-quiz]").forEach((button) => {
   button.addEventListener("click", (event) => {
     event.preventDefault();
-    startQuiz();
+    openModeDialog("Nederland");
   });
 });
 document.querySelectorAll("[data-area]").forEach((button) => {
-  button.addEventListener("click", () => startQuiz(button.dataset.area));
+  button.addEventListener("click", () => openModeDialog(button.dataset.area));
 });
-areaSelect.addEventListener("change", () => startQuiz(areaSelect.value));
+areaSelect.addEventListener("change", () => openModeDialog(areaSelect.value));
 nextButton.addEventListener("click", () => {
   if (nextButton.dataset.restart) {
-    startQuiz(activeArea);
+    startQuiz(activeArea, activeQuizMode);
   } else if (serverQuizFinished) {
     showResult();
   } else {
