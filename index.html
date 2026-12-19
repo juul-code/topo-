@@ -1792,14 +1792,14 @@ function renderQuestion() {
       ? "450 25 250 190"
       : "0 0 1043 681";
   mapZoom.setBase(mapView);
-  worldMap.classList.toggle("world-map--provinces", isProvinceMapQuestion);
+  worldMap.classList.toggle("world-map--provinces", isProvinceMapQuestion || isCapitalMapQuestion);
   const showEuropeMap = !isProvinceMapQuestion && activeArea === "Europa";
   mapArena.classList.toggle("world-map-arena--europe", showEuropeMap);
   mapArena.classList.toggle("world-map-arena--netherlands", isProvinceMapQuestion || isCapitalMapQuestion);
   worldMap.classList.toggle("world-map--europe", showEuropeMap);
   // Stel de kaartlagen ook direct in; zo kan een oude CSS-klasse nooit
   // de Europese kaart boven op de wereldkaart laten staan.
-  worldMap.querySelector("#world-map-image").style.display = isProvinceMapQuestion || showEuropeMap ? "none" : "block";
+  worldMap.querySelector("#world-map-image").style.display = isProvinceMapQuestion || isCapitalMapQuestion || showEuropeMap ? "none" : "block";
   worldMap.querySelector("#europe-map-layer").style.display = showEuropeMap ? "inline" : "none";
   mapHint.textContent = isProvinceMapQuestion
     ? "Klik op de provincie die wordt gevraagd."
