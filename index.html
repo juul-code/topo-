@@ -403,7 +403,6 @@ h1, h2, h3, p { margin-top: 0; }
 .world-map--europe #world-map-image { display: none; }
 .world-map--europe #europe-map-image { display: block; }
 .world-map--provinces #world-map-image, .world-map--provinces #europe-map-image { display: none; }
-.world-map--provinces #world-map-image { display: none; }
 .province-map-layer { display: none; }
 .world-map--provinces .province-map-layer { display: block; }
 .province-map-shape { fill: #dce8d5; stroke: #718477; stroke-width: 2.4; stroke-linejoin: round; vector-effect: non-scaling-stroke; cursor: crosshair; }
@@ -1710,7 +1709,7 @@ function renderQuestion() {
   arena.hidden = isMapQuestion;
   mapArena.hidden = !isMapQuestion;
   const mapView = isProvinceMapQuestion
-    ? "75 65 870 590"
+    ? "125 70 805 585"
     : activeArea === "Europa"
       ? "450 25 250 190"
       : "0 0 1043 681";
