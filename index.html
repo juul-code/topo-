@@ -2083,14 +2083,17 @@ if (window.parent !== window && new URLSearchParams(location.search).get("devtoo
           else { questionIndex += 1; renderQuestion(); }
         } else {
           const result = await submitServerAnswer({ timeout: true });
-          if (result) feedback.textContent = "Vraag overgeslagen in testmodus.";
+          if (result && result.finished) showResult("Test afgelopen.");
+          else if (result && roundQuestions[questionIndex + 1]) { questionIndex += 1; renderQuestion(); }
+          else if (result) feedback.textContent = "Vraag overgeslagen in testmodus.";
         }
       } else if (message.type === "topo-dev-reveal") {
         if (!answered) await submitServerAnswer({ timeout: true });
       } else if (message.type === "topo-dev-timer") {
         devTimerSeconds = Math.max(5, Math.min(60, Number(message.seconds) || 60));
         if (quizStartedAt && !answered && quizSessionId) {
-          quizStartedAt = Date.now() - Math.max(0, devTimerSeconds - Math.min(timeLeft, devTimerSeconds)) * 1000;
+          quizStartedAt = Date.now();
+          timeLeft = devTimerSeconds;
           startQuestionTimer();
         }
         postToDevPanel("topo-dev-state", { timeLeft, timerSeconds: devTimerSeconds });
