@@ -1970,7 +1970,7 @@ async function startQuiz(area = "Nederland", mode = "all") {
   activeQuizMode = mode;
   areaSelect.value = activeArea;
   const isEuropeQuiz = activeArea === "Europa";
-  mapZoom.setBase(isEuropeQuiz ? "420 20 330 320" : "0 0 1043 681");
+  mapZoom.setBase(isEuropeQuiz ? "455 65 310 235" : "0 0 1043 681");
   worldMap.classList.toggle("world-map--europe", isEuropeQuiz);
   worldMap.classList.remove("world-map--provinces");
   quizSessionId = null;
