@@ -185,7 +185,7 @@
       <p class="dev-output dev-coordinate" id="dev-coordinate-output">Coördinaten verschijnen hier wanneer je de muis over de kaart beweegt.</p>
       <div class="dev-frame-wrap">
         <div class="dev-frame-head"><span>Live quiz-test</span><span id="dev-frame-status">Wacht op testquiz…</span></div>
-        <iframe id="dev-quiz-frame" title="TopoWereld testquiz" loading="lazy"></iframe>
+        <iframe id="dev-quiz-frame" title="TopoWereld testquiz" loading="eager"></iframe>
       </div>
       <div class="panel-heading" style="margin:22px 0 0">
         <div><h2>Foutenrapport</h2><p class="subtle">JavaScript-fouten en mislukte controles uit deze testomgeving.</p></div>
@@ -556,8 +556,7 @@
     }
     document.querySelector("#dev-start-test").addEventListener("click", () => {
       if (!devFrameReady) {
-        devQuizFrame.src = "index.html?devtools=1";
-        devTestStatus.textContent = "Testquiz wordt geladen…";
+        devTestStatus.textContent = "De testquiz wordt nog geladen. Probeer het zo opnieuw.";
         return;
       }
       sendDevCommand("topo-dev-start", {
@@ -654,10 +653,9 @@
       announce("Foutenrapport gewist.");
     });
     function loadDevQuizFrame() {
-      if (!devQuizFrame.src || devQuizFrame.src === "about:blank") {
-        devQuizFrame.src = "index.html?devtools=1";
-        devFrameStatus.textContent = "Quiz laden…";
-      }
+      devFrameReady = false;
+      devQuizFrame.src = "index.html?devtools=1";
+      devFrameStatus.textContent = "Quiz laden…";
     }
 
     async function unlockAdmin() {
@@ -702,6 +700,9 @@
       unlocked = false;
       adminAccessToken = null;
       sessionStorage.removeItem("topo-admin-access-token");
+      devQuizFrame.src = "about:blank";
+      devFrameReady = false;
+      devFrameStatus.textContent = "Niet verbonden";
       adminContent.hidden = true;
       authPanel.hidden = false;
       loginForm.reset();
