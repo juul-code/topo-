@@ -523,7 +523,7 @@
     }
     function renderDevErrorReport() {
       devErrorReport.textContent = devErrors.length
-        ? devErrors.map((item) => `[${item.time}] ${item.source}: ${item.message}`).join("\\n")
+        ? devErrors.map((item) => `[${item.time}] ${item.source}: ${item.message}`).join("\n")
         : "Nog geen fouten verzameld.";
     }
     window.addEventListener("error", (event) => addDevError(event.message || "JavaScript-fout"));
@@ -637,7 +637,7 @@
         ...lastDevTestRows.map((item) => `- ${item.name}: ${item.ok ? "OK" : "FOUT"} — ${item.message}`),
         "Fouten:",
         ...(devErrors.length ? devErrors.map((item) => `- [${item.time}] ${item.source}: ${item.message}`) : ["- Geen fouten verzameld."])
-      ].join("\\n");
+      ].join("\n");
       try {
         await navigator.clipboard.writeText(report);
         announce("Foutenrapport gekopieerd.");
