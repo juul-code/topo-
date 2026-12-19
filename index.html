@@ -1732,6 +1732,21 @@ function showMapMarker(location, type, x = location.x, y = location.y) {
   marker.setAttribute("class", `map-feedback-marker map-feedback-marker--${type}`);
   marker.setAttribute("aria-label", type === "answer" ? `Juiste plek: ${location.place}` : "Jouw keuze");
   mapMarkers.append(marker);
+
+  // Zet het vinkje als apart SVG-tekstobject exact op hetzelfde middelpunt
+  // als de stip, zodat het ook bij in- en uitzoomen gecentreerd blijft.
+  const check = document.createElementNS("http://www.w3.org/2000/svg", "text");
+  check.setAttribute("x", x);
+  check.setAttribute("y", y);
+  check.setAttribute("text-anchor", "middle");
+  check.setAttribute("dominant-baseline", "central");
+  check.setAttribute("font-size", String(9 / scale));
+  check.setAttribute("font-weight", "900");
+  check.setAttribute("fill", "#fff");
+  check.setAttribute("stroke", "none");
+  check.setAttribute("pointer-events", "none");
+  check.textContent = "✓";
+  mapMarkers.append(check);
 }
 
 function getMapLocationX(location) {
