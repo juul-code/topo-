@@ -1805,7 +1805,7 @@ function renderQuestion() {
     option.className = isFlagQuestion ? "answer-option flag-option" : "answer-option target-option";
     option.setAttribute("aria-label", isFlagQuestion ? `Vlag ${index + 1}: ${answer}` : `Doel ${index + 1}: ${answer}`);
     option.innerHTML = isFlagQuestion
-      ? `<span class="flag-symbol" aria-hidden="true">${countryFlagEmoji(answer)}</span>`
+      ? `<span class="flag-symbol" aria-hidden="true">${countryFlagImage(answer)}</span>`
       : `<span class="target-board" aria-hidden="true"><span></span></span><span class="target-answer">${answer}</span><span class="target-key" aria-hidden="true">${index + 1}</span>`;
     option.addEventListener("click", () => shootAnswer(index, option));
     option.addEventListener("focus", () => {
