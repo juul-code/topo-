@@ -1790,6 +1790,7 @@ function renderQuestion() {
   mapZoom.setBase(mapView);
   worldMap.classList.toggle("world-map--provinces", isProvinceMapQuestion);
   const showEuropeMap = !isProvinceMapQuestion && activeArea === "Europa";
+  mapArena.classList.toggle("world-map-arena--europe", showEuropeMap);
   worldMap.classList.toggle("world-map--europe", showEuropeMap);
   // Stel de kaartlagen ook direct in; zo kan een oude CSS-klasse nooit
   // de Europese kaart boven op de wereldkaart laten staan.
@@ -2092,6 +2093,7 @@ async function startQuiz(area = "Nederland", mode = "all") {
   activeQuizMode = mode;
   areaSelect.value = activeArea;
   const isEuropeQuiz = activeArea === "Europa";
+  mapArena.classList.toggle("world-map-arena--europe", isEuropeQuiz);
   mapZoom.setBase(isEuropeQuiz ? "450 25 250 190" : "0 0 1043 681");
   worldMap.classList.toggle("world-map--europe", isEuropeQuiz);
   worldMap.classList.remove("world-map--provinces");
