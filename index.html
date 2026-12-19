@@ -580,6 +580,56 @@ body { background: #f5f4ee; }
   #maintenance-screen h1 { margin:0 0 12px; font-size:clamp(28px,6vw,42px); }
   #maintenance-screen p { margin:0; color:#bdbdbd; line-height:1.6; }
 
+    .new-site-banner {
+      max-width: 1200px;
+      margin: 22px auto 0;
+      padding: 22px 26px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      border: 1px solid #ead8b9;
+      border-radius: 14px;
+      background: linear-gradient(110deg, #fff8e9 0%, #fffdf7 72%);
+      box-shadow: 0 8px 24px rgba(110, 82, 39, .07);
+    }
+    .new-site-banner-copy { max-width: 780px; }
+    .new-site-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 8px;
+      color: #a56a2d;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 1.15px;
+    }
+    .new-site-banner-copy p {
+      margin: 0;
+      color: #6d6557;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    .new-site-banner-copy p strong { color: #443a2b; }
+    .new-site-report-button {
+      flex: 0 0 auto;
+      min-height: 54px;
+      padding: 0 25px;
+      border: 0;
+      border-radius: 9px;
+      background: #b66c32;
+      color: #fff;
+      font-size: 15px;
+      box-shadow: 0 5px 13px rgba(182,108,50,.2);
+    }
+    .new-site-report-button:hover { background: #985326; }
+    .new-site-report-button span { font-size: 19px; }
+    @media (max-width: 650px) {
+      .new-site-banner { margin: 14px 14px 0; padding: 18px; align-items: stretch; flex-direction: column; gap: 15px; }
+      .new-site-banner-copy p { font-size: 13px; }
+      .new-site-report-button { width: 100%; min-height: 50px; }
+    }
+
     .footer-bug-link { border:0; background:transparent; color:inherit; text-decoration:underline; cursor:pointer; font:inherit; font-size:12px; }
     .bug-report-dialog { width:min(520px,calc(100% - 28px)); padding:25px; border:1px solid #dfe3db; border-radius:16px; color:#26332e; box-shadow:0 20px 70px #17251d33; }
     .bug-report-dialog::backdrop { background:#14201999; }
@@ -613,6 +663,16 @@ body { background: #f5f4ee; }
       </nav>
       <a class="header-cta" href="#gebieden">Begin met leren <span aria-hidden="true">↗</span></a>
     </header>
+
+    <section class="new-site-banner" aria-label="Melding over nieuwe website">
+      <div class="new-site-banner-copy">
+        <span class="new-site-badge"><span aria-hidden="true">✦</span> NIEUW OP TOPOWERELD</span>
+        <p><strong>Deze website is nieuw!</strong> Verwacht daarom nog wat bugs: dingen die niet werken of soms een beetje raar doen. Kom je iets tegen? Laat het ons weten!</p>
+      </div>
+      <button class="button new-site-report-button" type="button" id="open-bug-report-banner">
+        Meld een bug <span aria-hidden="true">↗</span>
+      </button>
+    </section>
 
     <main>
       <section class="hero" id="ontdekken">
@@ -680,7 +740,7 @@ body { background: #f5f4ee; }
         </div>
       </section>
     </main>
-    <footer class="site-footer"><a class="brand footer-brand" href="#"><span class="brand-mark" aria-hidden="true">T</span><span>topo<span class="brand-highlight">wereld</span></span></a><p>Topografie oefenen</p><span class="footer-copyright">© 2026 TopoWereld</span><button class="footer-bug-link" type="button" id="open-bug-report">Bug melden</button></footer>
+    <footer class="site-footer"><a class="brand footer-brand" href="#"><span class="brand-mark" aria-hidden="true">T</span><span>topo<span class="brand-highlight">wereld</span></span></a><p>Topografie oefenen</p><span class="footer-copyright">© 2026 TopoWereld</span></footer>
 
 
     <dialog class="bug-report-dialog" id="bug-report-dialog" aria-labelledby="bug-report-dialog-title">
@@ -1915,10 +1975,11 @@ const bugReportDialog = document.querySelector("#bug-report-dialog");
 const bugReportForm = document.querySelector("#bug-report-form");
 const bugReportMessage = document.querySelector("#bug-report-message");
 const bugReportSubmit = document.querySelector("#submit-bug-report");
-document.querySelector("#open-bug-report").addEventListener("click", () => {
+function openBugReport() {
   bugReportMessage.textContent = "";
   bugReportDialog.showModal();
-});
+}
+document.querySelector("#open-bug-report-banner").addEventListener("click", openBugReport);
 document.querySelector("#close-bug-report").addEventListener("click", () => bugReportDialog.close());
 bugReportDialog.addEventListener("click", (event) => {
   if (event.target === bugReportDialog) bugReportDialog.close();
