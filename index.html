@@ -421,6 +421,7 @@ h1, h2, h3, p { margin-top: 0; }
 .world-map-arena[hidden] { display: none; }
 .capital-map-answers {
   position: static;
+  z-index: 4;
   inset: auto;
   width: min(100%, 900px);
   margin: 4px auto 12px;
@@ -429,7 +430,7 @@ h1, h2, h3, p { margin-top: 0; }
   gap: 10px;
 }
 .answer-option.capital-map-option {
-  min-height: 48px;
+  min-height: 52px;
   padding: 10px 12px;
   border: 1px solid #dfe8dc;
   border-radius: 10px;
@@ -1818,10 +1819,12 @@ function renderQuestion() {
   mapArena.hidden = !isMapQuestion;
   if (isCapitalMapQuestion) {
     mapArena.insertAdjacentElement("afterend", answerList);
+    answerList.classList.remove("arena-targets");
     answerList.classList.add("capital-map-answers");
   } else {
     arena.append(answerList);
     answerList.classList.remove("capital-map-answers");
+    answerList.classList.add("arena-targets");
   }
   // Zorg dat de kaart bij hoofdstad-stipvragen ook echt ruimte krijgt
   // binnen de flex-layout van het quizvenster.
@@ -1890,7 +1893,9 @@ function renderQuestion() {
     option.setAttribute("aria-label", isFlagQuestion ? `Vlag ${index + 1}: ${answer}` : `Doel ${index + 1}: ${answer}`);
     option.innerHTML = isFlagQuestion
       ? `<span class="flag-symbol" aria-hidden="true">${countryFlagImage(answer)}</span>`
-      : `<span class="target-board" aria-hidden="true"><span></span></span><span class="target-answer">${answer}</span><span class="target-key" aria-hidden="true">${index + 1}</span>`;
+      : isCapitalMapQuestion
+        ? `<span class="capital-map-answer-label">${answer}</span>`
+        : `<span class="target-board" aria-hidden="true"><span></span></span><span class="target-answer">${answer}</span><span class="target-key" aria-hidden="true">${index + 1}</span>`;
     option.addEventListener("click", () => shootAnswer(index, option));
     option.addEventListener("focus", () => {
       aimTargetIndex = index;
@@ -1914,7 +1919,8 @@ function showCapitalMapMarker(x, y) {
   const marker = document.createElementNS("http://www.w3.org/2000/svg", "circle");
   marker.setAttribute("cx", markerX);
   marker.setAttribute("cy", markerY);
-  marker.setAttribute("r", String(Math.max(5, 9 / mapZoom.getScale())));
+  marker.setAttribute("r", String(Math.max(9, 15 / mapZoom.getScale())));
+  marker.style.strokeWidth = String(Math.max(3, 4 / mapZoom.getScale()));
   marker.setAttribute("class", "map-feedback-marker map-feedback-marker--choice");
   marker.setAttribute("aria-label", "Aangegeven stad");
   mapMarkers.append(marker);
