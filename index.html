@@ -1786,6 +1786,21 @@ function renderQuestion() {
   arena.querySelector(".arena-hint").hidden = isFlagQuestion;
   arena.hidden = isMapQuestion;
   mapArena.hidden = !isMapQuestion;
+  // Zorg dat de kaart bij hoofdstad-stipvragen ook echt ruimte krijgt
+  // binnen de flex-layout van het quizvenster.
+  if (isCapitalMapQuestion) {
+    mapArena.style.display = "flex";
+    worldMap.style.display = "block";
+    worldMap.style.flex = "1 1 auto";
+    worldMap.style.minHeight = "0";
+    provinceMapLayer.style.display = "block";
+  } else {
+    mapArena.style.removeProperty("display");
+    worldMap.style.removeProperty("display");
+    worldMap.style.removeProperty("flex");
+    worldMap.style.removeProperty("min-height");
+    provinceMapLayer.style.removeProperty("display");
+  }
   const mapView = isProvinceMapQuestion
     ? "0 0 1043 681"
     : activeArea === "Europa"
@@ -1853,10 +1868,16 @@ function renderQuestion() {
 }
 
 function showCapitalMapMarker(x, y) {
+  const markerX = Number(x);
+  const markerY = Number(y);
+  if (!Number.isFinite(markerX) || !Number.isFinite(markerY)) {
+    console.warn("Stipvraag mist geldige kaartcoördinaten:", x, y);
+    return;
+  }
   const marker = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-  marker.setAttribute("cx", x);
-  marker.setAttribute("cy", y);
-  marker.setAttribute("r", String(Math.max(4, 8 / mapZoom.getScale())));
+  marker.setAttribute("cx", markerX);
+  marker.setAttribute("cy", markerY);
+  marker.setAttribute("r", String(Math.max(5, 9 / mapZoom.getScale())));
   marker.setAttribute("class", "map-feedback-marker map-feedback-marker--choice");
   marker.setAttribute("aria-label", "Aangegeven stad");
   mapMarkers.append(marker);
