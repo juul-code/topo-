@@ -1724,7 +1724,12 @@ function renderQuestion() {
       : "0 0 1043 681";
   mapZoom.setBase(mapView);
   worldMap.classList.toggle("world-map--provinces", isProvinceMapQuestion);
-  worldMap.classList.toggle("world-map--europe", !isProvinceMapQuestion && activeArea === "Europa");
+  const showEuropeMap = !isProvinceMapQuestion && activeArea === "Europa";
+  worldMap.classList.toggle("world-map--europe", showEuropeMap);
+  // Stel de kaartlagen ook direct in; zo kan een oude CSS-klasse nooit
+  // de Europese kaart boven op de wereldkaart laten staan.
+  worldMap.querySelector("#world-map-image").style.display = isProvinceMapQuestion || showEuropeMap ? "none" : "block";
+  worldMap.querySelector("#europe-map-image").style.display = showEuropeMap ? "block" : "none";
   mapHint.textContent = isProvinceMapQuestion
     ? "Klik op de provincie die wordt gevraagd."
     : "Klik op de kaart waar je denkt dat de plek ligt.";
@@ -2013,6 +2018,8 @@ async function startQuiz(area = "Nederland", mode = "all") {
   mapZoom.setBase(isEuropeQuiz ? "450 25 250 190" : "0 0 1043 681");
   worldMap.classList.toggle("world-map--europe", isEuropeQuiz);
   worldMap.classList.remove("world-map--provinces");
+  worldMap.querySelector("#world-map-image").style.display = isEuropeQuiz ? "none" : "block";
+  worldMap.querySelector("#europe-map-image").style.display = isEuropeQuiz ? "block" : "none";
   quizSessionId = null;
   serverQuizFinished = false;
   roundQuestions = [];
