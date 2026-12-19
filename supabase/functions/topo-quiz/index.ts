@@ -97,6 +97,8 @@ type QuizQuestion = {
   place: string | null;
   map_x: number | null;
   map_y: number | null;
+  topic?: string;
+  countryMode?: boolean;
 };
 
 function response(data: unknown, status = 200) {
@@ -159,13 +161,29 @@ Deno.serve(async (req: Request) => {
 
     if (action === "start") {
       const area = String(body.area || "");
-      if (!["Nederland", "Europa", "De wereld"].includes(area)) {
-        return response({ error: "Ongeldig quizgebied." }, 400);
-      }
+      const mode = String(body.mode || "all");
+      if (!["Nederland", "Europa", "De wereld"].includes(area)) return response({ error: "Ongeldig quizgebied." }, 400);
+      const allowedModes: Record<string,string[]> = {
+        "Nederland": ["all","province","province_capitals"],
+        "Europa": ["all","countries","countries_capitals","rivers","mountains"],
+        "De wereld": ["all","countries","countries_capitals","rivers","mountains"],
+      };
+      if (!allowedModes[area].includes(mode)) return response({ error: "Ongeldige oefenstand." }, 400);
       const rows = await db(
-        `topo_questions?select=id,kind,prompt,answers,correct_index,hint,country,place,map_x,map_y&area=eq.${encodeURIComponent(area)}&enabled=eq.true`,
+        `topo_questions?select=id,kind,prompt,answers,correct_index,hint,country,place,map_x,map_y,topic&area=eq.${encodeURIComponent(area)}&enabled=eq.true`,
       ) as QuizQuestion[];
-      const deck = shuffle(rows).slice(0, 20).map((question) => {
+      let filtered = rows;
+      if (mode === "province") filtered = rows.filter((q) => q.topic === "province");
+      if (mode === "province_capitals") filtered = rows.filter((q) => ["province","capital"].includes(q.topic || ""));
+      if (mode === "rivers") filtered = rows.filter((q) => q.topic === "river");
+      if (mode === "mountains") filtered = rows.filter((q) => q.topic === "mountain");
+      if (mode === "countries") filtered = rows.filter((q) => q.kind === "map");
+      if (mode === "countries_capitals") filtered = rows.filter((q) => q.kind === "map" || q.topic === "capital");
+      if (mode === "countries" || mode === "countries_capitals") {
+        filtered = filtered.filter((q) => q.kind !== "map" || (q.country && COUNTRY_CODE_BY_NAME[q.country]));
+        filtered = filtered.map((q) => q.kind === "map" ? { ...q, prompt: `Klik op ${q.country} op de kaart.`, countryMode: true } : q);
+      }
+      const deck = shuffle(filtered).slice(0, 20).map((question) => {
         if (question.kind !== "multiple_choice" || !Array.isArray(question.answers)) return question;
         const correctAnswer = question.answers[question.correct_index ?? 0];
         const answers = shuffle(question.answers);
@@ -265,7 +283,8 @@ Deno.serve(async (req: Request) => {
           distance = Math.hypot(x - expectedX, y - expectedY);
           const inCorrectCountry = isPointInCountry(x, y, question.country);
           wrongCountry = !inCorrectCountry;
-          isCorrect = distance <= 24 && inCorrectCountry;
+          isCorrect = question.countryMode ? inCorrectCountry : distance <= 24 && inCorrectCountry;
+          if (question.countryMode && inCorrectCountry) distance = 0;
         }
       }
 
