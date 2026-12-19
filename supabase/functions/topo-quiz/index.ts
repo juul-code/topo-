@@ -193,9 +193,8 @@ Deno.serve(async (req: Request) => {
         "Vlaggen": ["flags"],
       };
       if (!allowedModes[area].includes(mode)) return response({ error: "Ongeldige oefenstand." }, 400);
-      const questionArea = area === "Vlaggen" ? "De wereld" : area;
       const rows = await db(
-        `topo_questions?select=id,kind,prompt,answers,correct_index,hint,country,place,map_x,map_y,topic&area=eq.${encodeURIComponent(questionArea)}&enabled=eq.true`,
+        `topo_questions?select=id,kind,prompt,answers,correct_index,hint,country,place,map_x,map_y,topic&area=eq.${encodeURIComponent(area)}&enabled=eq.true`,
       ) as QuizQuestion[];
       let filtered = rows;
       if (area === "Nederland") {
