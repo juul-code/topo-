@@ -399,7 +399,13 @@ h1, h2, h3, p { margin-top: 0; }
 .map-zoom-controls button { min-width: 34px; min-height: 34px; padding: 4px 9px; border: 1px solid rgba(255,255,255,.9); border-radius: 8px; background: rgba(255,255,255,.94); color: #315c3e; font-size: 18px; font-weight: 800; line-height: 1; box-shadow: 0 2px 6px #26372d22; }
 .map-zoom-controls button:hover { background: white; }
 .world-map { width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
-.world-map--europe .continent-labels { display: none; }
+.world-map--europe .continent-labels, .world-map--provinces .continent-labels { display: none; }
+.world-map--provinces #world-map-image { display: none; }
+.province-map-layer { display: none; }
+.world-map--provinces .province-map-layer { display: block; }
+.province-map-shape { fill: #dce8d5; stroke: #718477; stroke-width: 2.4; stroke-linejoin: round; vector-effect: non-scaling-stroke; cursor: crosshair; }
+.province-map-shape:hover { fill: #c4d9c2; }
+.province-map-shape:focus { outline: none; stroke: #d18a43; stroke-width: 4; }
 .map-feedback-markers { pointer-events: none; }
 .map-feedback-marker { stroke: #fff; stroke-width: 4; }
 .map-feedback-marker--choice { fill: #e99554; }
@@ -702,7 +708,8 @@ body { background: #f5f4ee; }
           <div class="map-card">
             <svg class="world-map-preview" viewBox="0 0 1043 681" role="img" aria-label="Wereldkaart met de continenten Noord-Amerika, Zuid-Amerika, Europa, Afrika, Azië, Oceanië en Antarctica">
               <use href="#world-map-image" width="1043" height="681"></use>
-              <g class="continent-labels" aria-hidden="true">
+              <g class="province-map-layer" aria-label="Kaart met de twaalf Nederlandse provincies"></g>
+            <g class="continent-labels" aria-hidden="true">
                 <text x="194" y="242">NOORD-AMERIKA</text>
                 <text x="346" y="477">ZUID-AMERIKA</text>
                 <text x="575" y="185">EUROPA</text>
@@ -842,6 +849,7 @@ body { background: #f5f4ee; }
       </div>
     </dialog>
     <script src="map-locations.js"></script>
+    <script src="province-map.js"></script>
     <script>
 function vraag(question, correct, wrong, hint) {
   const answers = [correct, ...wrong];
@@ -1410,6 +1418,21 @@ const mapZoom = window.attachTopoMapZoom(worldMap, {
   reset: document.querySelector(".world-map-zoom-reset")
 });
 const mapMarkers = document.querySelector(".map-feedback-markers");
+const provinceMapLayer = document.querySelector(".province-map-layer");
+const mapHint = document.querySelector(".world-map-hint");
+function renderProvinceMap() {
+  provinceMapLayer.replaceChildren();
+  (window.TOPO_PROVINCE_DATA || []).forEach((province) => {
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", province.d);
+    path.setAttribute("class", "province-map-shape");
+    path.setAttribute("fill-rule", "evenodd");
+    path.setAttribute("aria-label", province.name);
+    path.setAttribute("role", "img");
+    provinceMapLayer.append(path);
+  });
+}
+renderProvinceMap();
 const aimingBow = document.querySelector(".aiming-bow");
 function resizeAnswerMapMarkers() {
   const scale = mapZoom.getScale();
@@ -1679,11 +1702,17 @@ function renderQuestion() {
   const question = roundQuestions[questionIndex];
   answered = false;
   const isMapQuestion = question.type === "map";
+  const isProvinceMapQuestion = Boolean(question.provinceMode);
   arena.hidden = isMapQuestion;
   mapArena.hidden = !isMapQuestion;
+  worldMap.classList.toggle("world-map--provinces", isProvinceMapQuestion);
+  worldMap.classList.toggle("world-map--europe", !isProvinceMapQuestion && activeArea === "Europa");
+  mapHint.textContent = isProvinceMapQuestion
+    ? "Klik op de provincie die wordt gevraagd."
+    : "Klik op de kaart waar je denkt dat de plek ligt.";
   questionTitle.textContent = question.question;
   quizPrompt.textContent = isMapQuestion
-    ? `Kaartvraag · zoek ${question.place} op de wereldkaart`
+    ? (isProvinceMapQuestion ? `Provinciekaart · zoek ${question.place}` : `Kaartvraag · zoek ${question.place} op de kaart`)
     : `Boogschietvraag · op ontdekking in ${activeArea}`;
   areaName.textContent = activeArea.toUpperCase();
   progressLabel.textContent = `Vraag ${questionIndex + 1} van ${quizQuestionTotal}`;
@@ -1943,6 +1972,7 @@ async function startQuiz(area = "Nederland", mode = "all") {
   const isEuropeQuiz = activeArea === "Europa";
   mapZoom.setBase(isEuropeQuiz ? "420 20 330 320" : "0 0 1043 681");
   worldMap.classList.toggle("world-map--europe", isEuropeQuiz);
+  worldMap.classList.remove("world-map--provinces");
   quizSessionId = null;
   serverQuizFinished = false;
   roundQuestions = [];
