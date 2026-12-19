@@ -1854,16 +1854,19 @@ function showResult(reason = "", showCorrectMapLocation = false) {
   const oldRecord = records[activeArea] || 0;
   const newRecord = score > oldRecord;
   saveRecord(activeArea, score);
-  const message = newRecord
-    ? "Nieuw record! Dien je score in om hem op het gedeelde leaderboard te zetten."
-    : "Dien je score in om hem op het gedeelde leaderboard te zetten.";
+  const leaderboardEligible = activeQuizMode === "all" || activeQuizMode === "countries";
+  const message = leaderboardEligible
+    ? (newRecord ? "Nieuw record! Je kunt je score op het leaderboard zetten." : "Je kunt je score op het leaderboard zetten.")
+    : "Voor het leaderboard moet je ‘Alles oefenen’ of ‘Alleen landen’ kiezen.";
   questionTitle.textContent = newRecord ? "Nieuw record!" : "Poging voorbij";
   quizPrompt.textContent = `Je avontuur in ${activeArea}`;
+  if (leaderboardArea) { leaderboardArea.value = activeArea; renderLeaderboard(); }
   answerList.replaceChildren();
   const medal = score >= 900 ? "🥇" : score >= 600 ? "🥈" : score >= 300 ? "🥉" : "🌱";
   feedback.classList.remove("wrong");
-  feedback.innerHTML = `<div class="quiz-result-medal">${medal}</div><div class="quiz-result-score">${score}<small>punten verdiend</small></div><p class="quiz-result-message">${reason ? `${reason}<br>` : ""}${message}<br>Reeks: ${bestStreak} goed achter elkaar.</p><form class="leaderboard-submit"><label>Naam voor het leaderboard<input name="playerName" maxlength="24" value="Speler" required></label><button type="submit">Score opslaan</button></form>`;
-  const playerNameInput = feedback.querySelector('input[name="playerName"]');
+  feedback.innerHTML = `<div class="quiz-result-medal">${medal}</div><div class="quiz-result-score">${score}<small>punten verdiend</small></div><p class="quiz-result-message">${reason ? `${reason}<br>` : ""}${message}<br>Reeks: ${bestStreak} goed achter elkaar.</p>${leaderboardEligible ? '<form class="leaderboard-submit"><label>Naam voor het leaderboard<input name="playerName" maxlength="24" value="Speler" required></label><button type="submit">Score opslaan</button></form>' : '<p class="leaderboard-status">Leaderboard niet beschikbaar voor deze oefenstand.</p>'}`;
+  if (leaderboardEligible) {
+  const playerNameInput = feedback.querySelector('input[name="playerName"]');  const playerNameInput = feedback.querySelector('input[name="playerName"]');
   try {
     playerNameInput.value = localStorage.getItem(PLAYER_NAME_KEY) || "Speler";
   } catch {
@@ -1891,6 +1894,7 @@ function showResult(reason = "", showCorrectMapLocation = false) {
       }
     });
   });
+  }
   nextButton.disabled = false;
   nextButton.hidden = false;
   nextButton.innerHTML = 'Nog een keer spelen <span aria-hidden="true">↻</span>';
