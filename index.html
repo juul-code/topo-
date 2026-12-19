@@ -419,6 +419,36 @@ h1, h2, h3, p { margin-top: 0; }
 .archery-arena { flex: 1 0 240px; min-height: 240px; height: auto; margin: 0 0 9px; }
 .world-map-arena { flex: 0 0 auto; width: min(100%, 900px, 90vh); aspect-ratio: 1043 / 681; min-height: 0; align-self: center; position: relative; display: flex; flex-direction: column; margin: 0 0 9px; overflow: hidden; border: 1px solid #dfe8d9; border-radius: 16px; background: #a9dce1; }
 .world-map-arena[hidden] { display: none; }
+.capital-map-answers {
+  position: static;
+  inset: auto;
+  width: min(100%, 900px);
+  margin: 4px auto 12px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.answer-option.capital-map-option {
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid #dfe8dc;
+  border-radius: 10px;
+  background: #fff;
+  color: #294536;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+}
+.answer-option.capital-map-option:hover:not(:disabled),
+.answer-option.capital-map-option:focus-visible {
+  border-color: #83a982;
+  background: #f3f8f0;
+  outline: 2px solid rgba(71,130,86,.2);
+}
+@media (max-width: 600px) {
+  .capital-map-answers { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+}
 .world-map-arena--europe { width: min(98vw, 1240px, 98vh); aspect-ratio: 1.32; }
 .world-map-arena--netherlands { width: min(98vw, 1240px, 98vh); aspect-ratio: 1.5; }
 .world-map--provinces { background: #dce8ed; }
@@ -1786,6 +1816,13 @@ function renderQuestion() {
   arena.querySelector(".arena-hint").hidden = isFlagQuestion;
   arena.hidden = isMapQuestion;
   mapArena.hidden = !isMapQuestion;
+  if (isCapitalMapQuestion) {
+    mapArena.insertAdjacentElement("afterend", answerList);
+    answerList.classList.add("capital-map-answers");
+  } else {
+    arena.append(answerList);
+    answerList.classList.remove("capital-map-answers");
+  }
   // Zorg dat de kaart bij hoofdstad-stipvragen ook echt ruimte krijgt
   // binnen de flex-layout van het quizvenster.
   if (isCapitalMapQuestion) {
@@ -1849,7 +1886,7 @@ function renderQuestion() {
   question.answers.forEach((answer, index) => {
     const option = document.createElement("button");
     option.type = "button";
-    option.className = isFlagQuestion ? "answer-option flag-option" : "answer-option target-option";
+    option.className = isFlagQuestion ? "answer-option flag-option" : isCapitalMapQuestion ? "answer-option capital-map-option" : "answer-option target-option";
     option.setAttribute("aria-label", isFlagQuestion ? `Vlag ${index + 1}: ${answer}` : `Doel ${index + 1}: ${answer}`);
     option.innerHTML = isFlagQuestion
       ? `<span class="flag-symbol" aria-hidden="true">${countryFlagImage(answer)}</span>`
