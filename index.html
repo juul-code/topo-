@@ -2040,7 +2040,7 @@ hintButton.addEventListener("click", () => {
   hintButton.disabled = hintsLeft === 0;
   hintButton.textContent = hintsLeft > 0 ? `💡 Hint (${hintsLeft})` : "Geen hints meer";
 });
-document.querySelector(".dialog-close").addEventListener("click", () => dialog.close());
+document.querySelector(".quiz-dialog .dialog-close").addEventListener("click", () => dialog.close());
 fullscreenButton.addEventListener("click", async () => {
   if (!document.fullscreenEnabled) {
     feedback.textContent = "Volledig scherm wordt niet ondersteund door deze browser.";
