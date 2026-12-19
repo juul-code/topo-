@@ -431,9 +431,11 @@ h1, h2, h3, p { margin-top: 0; }
 .world-map--provinces #world-map-image, .world-map--provinces #europe-map-image { display: none; }
 .province-map-layer { display: none; }
 .world-map--provinces .province-map-layer { display: block; }
-.province-map-shape { fill: #dce8d5; stroke: #718477; stroke-width: 2.4; stroke-linejoin: round; vector-effect: non-scaling-stroke; cursor: crosshair; }
-.province-map-shape:hover { fill: #c4d9c2; }
-.province-map-shape:focus { outline: none; stroke: #d18a43; stroke-width: 4; }
+.world-map--provinces { background: #e8f2f7; }
+.province-map-shape { stroke: #fff; stroke-width: 2.8; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; cursor: crosshair; filter: drop-shadow(0 1px 1px rgba(37,66,85,.16)); transition: fill .14s ease, stroke .14s ease, stroke-width .14s ease; }
+.province-map-shape:hover { fill: #f2d58a !important; stroke: #fff; stroke-width: 3.2; }
+.province-map-shape:focus { outline: none; stroke: #244e70; stroke-width: 4; }
+.province-map-shape.is-picked { stroke: #183f61; stroke-width: 4.5; filter: drop-shadow(0 0 2px rgba(24,63,97,.38)); }
 .map-feedback-markers { pointer-events: none; }
 .map-feedback-marker { stroke: #fff; stroke-width: 4; }
 .map-feedback-marker--choice { fill: #e99554; }
@@ -1462,10 +1464,16 @@ const provinceMapLayer = document.querySelector(".province-map-layer");
 const mapHint = document.querySelector(".world-map-hint");
 function renderProvinceMap() {
   provinceMapLayer.replaceChildren();
-  (window.TOPO_PROVINCE_DATA || []).forEach((province) => {
+  const provinceColors = [
+    "#d7e8f3", "#c5deed", "#e0edf5", "#b9d6e8",
+    "#d1e4ef", "#c1dce9", "#e4eff5", "#b4d2e5",
+    "#d5e6f0", "#c7dfed", "#deebf3", "#bad8e9"
+  ];
+  (window.TOPO_PROVINCE_DATA || []).forEach((province, index) => {
     const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
     path.setAttribute("d", province.d);
     path.setAttribute("class", "province-map-shape");
+    path.setAttribute("fill", provinceColors[index % provinceColors.length]);
     path.setAttribute("fill-rule", "evenodd");
     path.setAttribute("aria-label", province.name);
     path.setAttribute("role", "img");
@@ -1803,6 +1811,7 @@ function renderQuestion() {
   hintButton.textContent = hintsLeft > 0 ? `💡 Hint (${hintsLeft})` : "Geen hints meer";
   answerList.replaceChildren();
   mapMarkers.replaceChildren();
+  provinceMapLayer.querySelectorAll(".province-map-shape.is-picked").forEach((shape) => shape.classList.remove("is-picked"));
 
   if (isMapQuestion) {
     startQuestionTimer();
@@ -1868,6 +1877,11 @@ function getMapLocationY(location) {
 
 function chooseMapLocation(event) {
   if (worldMap.dataset.suppressMapClick === "true" || roundQuestions[questionIndex]?.type !== "map" || answered) return;
+  if (roundQuestions[questionIndex]?.provinceMode) {
+    provinceMapLayer.querySelectorAll(".province-map-shape.is-picked").forEach((shape) => shape.classList.remove("is-picked"));
+    const clickedProvince = event.target.closest?.(".province-map-shape");
+    if (clickedProvince) clickedProvince.classList.add("is-picked");
+  }
   const point = worldMap.createSVGPoint();
   point.x = event.clientX;
   point.y = event.clientY;
