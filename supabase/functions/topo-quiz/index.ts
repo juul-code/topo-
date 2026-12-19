@@ -185,11 +185,12 @@ Deno.serve(async (req: Request) => {
     if (action === "start") {
       const area = String(body.area || "");
       const mode = String(body.mode || "all");
-      if (!["Nederland", "Europa", "De wereld"].includes(area)) return response({ error: "Ongeldig quizgebied." }, 400);
+      if (!["Nederland", "Europa", "De wereld", "Vlaggen"].includes(area)) return response({ error: "Ongeldig quizgebied." }, 400);
       const allowedModes: Record<string,string[]> = {
         "Nederland": ["all","province","province_capitals"],
         "Europa": ["all","countries","countries_capitals","rivers","mountains"],
         "De wereld": ["all","countries","countries_capitals","rivers","mountains"],
+        "Vlaggen": ["flags"],
       };
       if (!allowedModes[area].includes(mode)) return response({ error: "Ongeldige oefenstand." }, 400);
       const rows = await db(
@@ -205,6 +206,7 @@ Deno.serve(async (req: Request) => {
       }
       if (mode === "rivers") filtered = rows.filter((q) => q.topic === "river");
       if (mode === "mountains") filtered = rows.filter((q) => q.topic === "mountain");
+      if (mode === "flags") filtered = rows.filter((q) => q.topic === "flag");
       if (mode === "countries") filtered = rows.filter((q) => q.kind === "map");
       if (mode === "countries_capitals") filtered = rows.filter((q) => q.kind === "map" || q.topic === "capital");
       if (mode === "countries" || mode === "countries_capitals") {
@@ -386,7 +388,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "finish") {
-      if (!["all", "countries"].includes(session.mode || "all")) return response({ error: "Het leaderboard is alleen beschikbaar bij ‘Alles oefenen’ of ‘Alleen landen’." }, 403);
+      if (session.area === "Vlaggen" || !["all", "countries"].includes(session.mode || "all")) return response({ error: "Het leaderboard is niet beschikbaar voor deze oefenstand." }, 403);
       if (!session.finished_at) return response({ error: "Rond eerst de quiz af." }, 409);
       if (session.leaderboard_submitted_at) return response({ error: "Deze score is al ingediend." }, 409);
       const submittedName = String(body.name || "Speler").trim().slice(0, 24) || "Speler";
