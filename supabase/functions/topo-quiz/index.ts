@@ -388,7 +388,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "finish") {
-      if (session.area === "Vlaggen" || !["all", "countries"].includes(session.mode || "all")) return response({ error: "Het leaderboard is niet beschikbaar voor deze oefenstand." }, 403);
+      if (!((session.area === "Vlaggen" && session.mode === "flags") || (session.area !== "Vlaggen" && ["all", "countries"].includes(session.mode || "all")))) return response({ error: "Het leaderboard is niet beschikbaar voor deze oefenstand." }, 403);
       if (!session.finished_at) return response({ error: "Rond eerst de quiz af." }, 409);
       if (session.leaderboard_submitted_at) return response({ error: "Deze score is al ingediend." }, 409);
       const submittedName = String(body.name || "Speler").trim().slice(0, 24) || "Speler";
