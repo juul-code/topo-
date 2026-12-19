@@ -1460,6 +1460,10 @@ let hintsLeft = 2;
 let answered = false;
 let timeLeft = 60;
 let quizStartedAt = 0;
+let devTestMode = false;
+let devTimerSeconds = 60;
+let devShowCoordinates = false;
+const devParentOrigin = (() => { try { return new URL(document.referrer).origin; } catch { return ""; } })();
 let timerId = null;
 let shotTimerId = null;
 let aimTargetIndex = 0;
@@ -1552,6 +1556,10 @@ async function callQuizServer(payload) {
 }
 
 async function saveLeaderboardScore(name) {
+  if (devTestMode) {
+    setLeaderboardStatus("Testmodus: scores worden niet opgeslagen.");
+    return false;
+  }
   if (!quizSessionId) {
     setLeaderboardStatus("Deze quizsessie is niet meer beschikbaar. Start een nieuwe quiz.");
     return false;
@@ -1625,7 +1633,7 @@ function updateGameStats() {
 function startQuestionTimer() {
   clearInterval(timerId);
   const updateOverallTimer = () => {
-    timeLeft = Math.max(0, 60 - Math.floor((Date.now() - quizStartedAt) / 1000));
+    timeLeft = Math.max(0, (devTestMode ? devTimerSeconds : 60) - Math.floor((Date.now() - quizStartedAt) / 1000));
     updateGameStats();
     if (timeLeft <= 0) {
       clearInterval(timerId);
@@ -1812,6 +1820,26 @@ function chooseMapLocation(event) {
 
 worldMap.addEventListener("click", chooseMapLocation);
 
+function postToDevPanel(type, detail = {}) {
+  if (devTestMode && window.parent !== window && devParentOrigin) {
+    window.parent.postMessage({ type, ...detail }, devParentOrigin);
+  }
+}
+worldMap.addEventListener("pointermove", (event) => {
+  if (!devTestMode || !devShowCoordinates || !mapArena || mapArena.hidden || !roundQuestions[questionIndex]) return;
+  const point = worldMap.createSVGPoint();
+  point.x = event.clientX;
+  point.y = event.clientY;
+  const mapPoint = point.matrixTransform(worldMap.getScreenCTM().inverse());
+  const q = roundQuestions[questionIndex];
+  postToDevPanel("topo-dev-coordinates", {
+    x: Number(mapPoint.x.toFixed(2)), y: Number(mapPoint.y.toFixed(2)),
+    targetX: Number.isFinite(Number(q.x)) ? Number(q.x) : null,
+    targetY: Number.isFinite(Number(q.y)) ? Number(q.y) : null,
+    place: q.place || q.country || q.question || ""
+  });
+});
+
 function aimAtPoint(clientX, clientY) {
   const arenaRect = arena.getBoundingClientRect();
   const originX = arenaRect.left + arenaRect.width / 2 - 5;
@@ -1891,12 +1919,14 @@ function showResult(reason = "", showCorrectMapLocation = false) {
   progressFill.style.width = "100%";
   progressLabel.textContent = "Klaar!";
   const oldRecord = records[activeArea] || 0;
-  const newRecord = score > oldRecord;
-  saveRecord(activeArea, score);
-  const leaderboardEligible = activeQuizMode === "all" || activeQuizMode === "countries";
-  const message = leaderboardEligible
-    ? (newRecord ? "Nieuw record! Je kunt je score op het leaderboard zetten." : "Je kunt je score op het leaderboard zetten.")
-    : "Voor het leaderboard moet je ‘Alles oefenen’ of ‘Alleen landen’ kiezen.";
+  const newRecord = !devTestMode && score > oldRecord;
+  if (!devTestMode) saveRecord(activeArea, score);
+  const leaderboardEligible = !devTestMode && (activeQuizMode === "all" || activeQuizMode === "countries");
+  const message = devTestMode
+    ? "Testmodus actief: deze score en dit record worden niet opgeslagen."
+    : leaderboardEligible
+      ? (newRecord ? "Nieuw record! Je kunt je score op het leaderboard zetten." : "Je kunt je score op het leaderboard zetten.")
+      : "Voor het leaderboard moet je ‘Alles oefenen’ of ‘Alleen landen’ kiezen.";
   questionTitle.textContent = newRecord ? "Nieuw record!" : "Poging voorbij";
   quizPrompt.textContent = `Je avontuur in ${activeArea}`;
   if (leaderboardArea) { leaderboardArea.value = activeArea; renderLeaderboard(); }
@@ -1991,7 +2021,7 @@ async function startQuiz(area = "Nederland", mode = "all") {
   bestStreak = 0;
   correctAnswers = 0;
   hintsLeft = 2;
-  timeLeft = 60;
+  timeLeft = devTestMode ? devTimerSeconds : 60;
   quizStartedAt = 0;
   delete nextButton.dataset.restart;
   hintButton.hidden = false;
@@ -2035,6 +2065,57 @@ nextButton.addEventListener("click", () => {
     renderQuestion();
   }
 });
+// Beveiligde bediening voor de ingesloten developer-testquiz.
+if (window.parent !== window && new URLSearchParams(location.search).get("devtools") === "1" && devParentOrigin === location.origin) {
+  window.addEventListener("message", async (event) => {
+    if (event.source !== window.parent || event.origin !== devParentOrigin) return;
+    const message = event.data || {};
+    try {
+      if (message.type === "topo-dev-start") {
+        devTestMode = true;
+        devTimerSeconds = Math.max(5, Math.min(60, Number(message.seconds) || 60));
+        devShowCoordinates = Boolean(message.showCoordinates);
+        await startQuiz(message.area || "Nederland", message.mode || "all");
+        postToDevPanel("topo-dev-state", { ready: true, area: activeArea, testMode: true });
+      } else if (message.type === "topo-dev-next") {
+        if (answered) {
+          if (serverQuizFinished) showResult("Test afgelopen.");
+          else { questionIndex += 1; renderQuestion(); }
+        } else {
+          const result = await submitServerAnswer({ timeout: true });
+          if (result) feedback.textContent = "Vraag overgeslagen in testmodus.";
+        }
+      } else if (message.type === "topo-dev-reveal") {
+        if (!answered) await submitServerAnswer({ timeout: true });
+      } else if (message.type === "topo-dev-timer") {
+        devTimerSeconds = Math.max(5, Math.min(60, Number(message.seconds) || 60));
+        if (quizStartedAt && !answered && quizSessionId) {
+          quizStartedAt = Date.now() - Math.max(0, devTimerSeconds - Math.min(timeLeft, devTimerSeconds)) * 1000;
+          startQuestionTimer();
+        }
+        postToDevPanel("topo-dev-state", { timeLeft, timerSeconds: devTimerSeconds });
+      } else if (message.type === "topo-dev-coordinates") {
+        devShowCoordinates = Boolean(message.enabled);
+        postToDevPanel("topo-dev-state", { showCoordinates: devShowCoordinates });
+      } else if (message.type === "topo-dev-state-request") {
+        const q = roundQuestions[questionIndex] || {};
+        postToDevPanel("topo-dev-state", {
+          ready: true, area: activeArea, index: questionIndex + 1, total: quizQuestionTotal,
+          question: q.question || "", place: q.place || "", type: q.type || "",
+          targetX: Number.isFinite(Number(q.x)) ? Number(q.x) : null,
+          targetY: Number.isFinite(Number(q.y)) ? Number(q.y) : null,
+          timeLeft, answered, testMode: devTestMode
+        });
+      }
+    } catch (error) {
+      postToDevPanel("topo-dev-error", { message: error?.message || "Onbekende testfout" });
+    }
+  });
+  window.addEventListener("error", (event) => postToDevPanel("topo-dev-error", { message: event.message || "JavaScript-fout" }));
+  window.addEventListener("unhandledrejection", (event) => postToDevPanel("topo-dev-error", { message: event.reason?.message || String(event.reason || "Promise-fout") }));
+  window.parent.postMessage({ type: "topo-dev-ready" }, devParentOrigin);
+}
+
 hintButton.addEventListener("click", () => {
   if (answered || hintsLeft === 0) return;
   hintsLeft -= 1;
