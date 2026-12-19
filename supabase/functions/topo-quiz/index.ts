@@ -8,6 +8,84 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const QUESTION_SECONDS = 15;
 
+type CountryPolygon = {
+  b: [number, number, number, number];
+  r: number[][][];
+};
+
+const COUNTRY_GEOMETRY = JSON.parse(
+  await Deno.readTextFile(new URL("./country-geometry.json", import.meta.url)),
+) as { countries: Record<string, CountryPolygon[]> };
+
+const COUNTRY_CODE_BY_NAME: Record<string, string> = {
+  "Afghanistan": "AFG",
+  "Argentinië": "ARG",
+  "Australië": "AUS",
+  "België": "BEL",
+  "Brazilië": "BRA",
+  "Canada": "CAN",
+  "China": "CHN",
+  "Colombia": "COL",
+  "Denemarken": "DNK",
+  "Duitsland": "DEU",
+  "Egypte": "EGY",
+  "Finland": "FIN",
+  "Frankrijk": "FRA",
+  "Griekenland": "GRC",
+  "India": "IND",
+  "Indonesië": "IDN",
+  "Italië": "ITA",
+  "Japan": "JPN",
+  "Kenia": "KEN",
+  "Marokko": "MAR",
+  "Mexico": "MEX",
+  "Nederland": "NLD",
+  "Nieuw-Zeeland": "NZL",
+  "Noorwegen": "NOR",
+  "Oostenrijk": "AUT",
+  "Polen": "POL",
+  "Portugal": "PRT",
+  "Rusland": "RUS",
+  "Saoedi-Arabië": "SAU",
+  "Spanje": "ESP",
+  "Suriname": "SUR",
+  "Turkije": "TUR",
+  "Oekraïne": "UKR",
+  "Verenigd Koninkrijk": "GBR",
+  "Verenigde Staten": "USA",
+  "Zuid-Afrika": "ZAF",
+  "Zweden": "SWE",
+  "Zwitserland": "CHE",
+};
+
+function pointInRing(x: number, y: number, ring: number[][]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i];
+    const [xj, yj] = ring[j];
+    const crosses = (yi > y) !== (yj > y);
+    if (crosses && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+function isPointInCountry(x: number, y: number, countryName: string | null): boolean {
+  if (!countryName) return false;
+  const code = COUNTRY_CODE_BY_NAME[countryName.trim()];
+  if (!code) return false;
+  const polygons = COUNTRY_GEOMETRY.countries[code];
+  if (!polygons?.length) return false;
+
+  return polygons.some((polygon) => {
+    const [minX, minY, maxX, maxY] = polygon.b;
+    if (x < minX || x > maxX || y < minY || y > maxY) return false;
+    if (!polygon.r[0] || !pointInRing(x, y, polygon.r[0])) return false;
+    return !polygon.r.slice(1).some((hole) => pointInRing(x, y, hole));
+  });
+}
+
 type QuizQuestion = {
   id: string;
   kind: "multiple_choice" | "map";
@@ -158,19 +236,36 @@ Deno.serve(async (req: Request) => {
       // The quiz has one overall 60-second limit; taking longer than 15 seconds on a question must not turn a correct answer into a wrong one.
       let isCorrect = true;
       let distance = 0;
+      let wrongCountry = false;
 
       if (question.kind === "multiple_choice") {
         const choice = Number(body.choiceIndex);
-        isCorrect = isCorrect && Number.isInteger(choice) && choice === question.correct_index;
+        isCorrect = Number.isInteger(choice) && choice === question.correct_index;
       } else {
         const x = Number(body.x);
         const y = Number(body.y);
-        if (!Number.isFinite(x) || !Number.isFinite(y) || x < -1000 || x > 2000 || y < -1000 || y > 2000) {
+        const expectedX = Number(question.map_x);
+        const expectedY = Number(question.map_y);
+        const validPoint =
+          Number.isFinite(x) &&
+          Number.isFinite(y) &&
+          x >= 0 &&
+          x <= 1043 &&
+          y >= 0 &&
+          y <= 681 &&
+          question.map_x !== null &&
+          question.map_y !== null &&
+          Number.isFinite(expectedX) &&
+          Number.isFinite(expectedY);
+
+        if (!validPoint) {
+          distance = 100;
           isCorrect = false;
         } else {
-          const expectedY = Number(question.map_y);
-          distance = Math.hypot(x - Number(question.map_x), y - expectedY);
-          isCorrect = isCorrect && distance <= 24;
+          distance = Math.hypot(x - expectedX, y - expectedY);
+          const inCorrectCountry = isPointInCountry(x, y, question.country);
+          wrongCountry = !inCorrectCountry;
+          isCorrect = distance <= 24 && inCorrectCountry;
         }
       }
 
@@ -222,6 +317,7 @@ Deno.serve(async (req: Request) => {
         earned,
         penalty,
         distance: question.kind === "map" ? Math.round(distance * 10) / 10 : null,
+        wrongCountry: question.kind === "map" ? wrongCountry : null,
         score,
         streak,
         bestStreak,
