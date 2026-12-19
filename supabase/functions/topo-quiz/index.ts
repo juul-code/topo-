@@ -204,7 +204,7 @@ Deno.serve(async (req: Request) => {
         filtered = filtered.filter((q) => q.kind !== "map" || (q.country && COUNTRY_CODE_BY_NAME[q.country]));
         filtered = filtered.map((q) => q.kind === "map" ? { ...q, prompt: `Klik op ${q.country} op de kaart.`, countryMode: true } : q);
       }
-      const deck = shuffle(filtered).slice(0, 20).map((question) => {
+      const deck = shuffle(filtered).slice(0, area === "Nederland" && mode === "province_capitals" ? 21 : 20).map((question) => {
         if (question.kind !== "multiple_choice" || !Array.isArray(question.answers)) return question;
         const correctAnswer = question.answers[question.correct_index ?? 0];
         const answers = shuffle(question.answers);
