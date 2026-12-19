@@ -18,7 +18,7 @@ window.TOPO_MAP_DATA = (() => {
     ["Canada", "Ottawa", 45.42, -75.70],
     ["China", "Beijing", 39.90, 116.41],
     ["Colombia", "Bogotá", 4.61, -74.08],
-    ["Denemarken", "Kopenhagen", 55.68, 12.57],
+    ["Denemarken", "Kopenhagen", 55.68, 12.60],
     ["Duitsland", "Berlijn", 52.52, 13.40],
     ["Egypte", "Caïro", 30.05, 31.25],
     ["Finland", "Helsinki", 60.17, 24.94],
