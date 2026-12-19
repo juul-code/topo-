@@ -195,10 +195,10 @@ Deno.serve(async (req: Request) => {
       });
       if (!deck.length) return response({ error: "Er zijn nog geen vragen voor dit gebied." }, 404);
 
-      const created = await db("topo_quiz_sessions?select=id,area", {
+      const created = await db("topo_quiz_sessions?select=id,area,mode", {
         method: "POST",
         headers: { Prefer: "return=representation" },
-        body: JSON.stringify({ area, question_deck: deck }),
+        body: JSON.stringify({ area, mode, question_deck: deck }),
       });
       const session = created?.[0];
       if (!session?.id) throw new Error("Quizsessie kon niet worden aangemaakt.");
@@ -217,7 +217,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const sessions = await db(
-      `topo_quiz_sessions?select=id,area,question_deck,current_index,score,streak,best_streak,correct_answers,question_started_at,expires_at,created_at,finished_at,leaderboard_submitted_at&id=eq.${sessionId}&limit=1`,
+      `topo_quiz_sessions?select=id,area,mode,question_deck,current_index,score,streak,best_streak,correct_answers,question_started_at,expires_at,created_at,finished_at,leaderboard_submitted_at&id=eq.${sessionId}&limit=1`,
     );
     const session = sessions?.[0];
     if (!session || new Date(session.expires_at).getTime() <= Date.now()) {
@@ -354,6 +354,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "finish") {
+      if (!["all", "countries"].includes(session.mode || "all")) return response({ error: "Het leaderboard is alleen beschikbaar bij ‘Alles oefenen’ of ‘Alleen landen’." }, 403);
       if (!session.finished_at) return response({ error: "Rond eerst de quiz af." }, 409);
       if (session.leaderboard_submitted_at) return response({ error: "Deze score is al ingediend." }, 409);
       const submittedName = String(body.name || "Speler").trim().slice(0, 24) || "Speler";
