@@ -1463,7 +1463,7 @@ let quizStartedAt = 0;
 let devTestMode = false;
 let devTimerSeconds = 60;
 let devShowCoordinates = false;
-const devParentOrigin = (() => { try { return new URL(document.referrer).origin; } catch { return ""; } })();
+const devParentOrigin = location.origin;
 let timerId = null;
 let shotTimerId = null;
 let aimTargetIndex = 0;
