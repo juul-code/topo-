@@ -1778,8 +1778,9 @@ function countryFlagImage(country) {
 function renderQuestion() {
   const question = roundQuestions[questionIndex];
   answered = false;
-  const isMapQuestion = question.type === "map";
-  const isProvinceMapQuestion = Boolean(question.provinceMode) || (activeArea === "Nederland" && isMapQuestion && ["province", "province_capitals"].includes(activeQuizMode));
+  const isMapQuestion = question.type === "map" || question.type === "capital_map";
+  const isCapitalMapQuestion = question.type === "capital_map";
+  const isProvinceMapQuestion = Boolean(question.provinceMode) || (activeArea === "Nederland" && question.type === "map" && ["province", "province_capitals"].includes(activeQuizMode));
   const isFlagQuestion = activeArea === "Vlaggen";
   arena.classList.toggle("flag-quiz-arena", isFlagQuestion);
   arena.querySelector(".arena-hint").hidden = isFlagQuestion;
@@ -1794,7 +1795,7 @@ function renderQuestion() {
   worldMap.classList.toggle("world-map--provinces", isProvinceMapQuestion);
   const showEuropeMap = !isProvinceMapQuestion && activeArea === "Europa";
   mapArena.classList.toggle("world-map-arena--europe", showEuropeMap);
-  mapArena.classList.toggle("world-map-arena--netherlands", isProvinceMapQuestion);
+  mapArena.classList.toggle("world-map-arena--netherlands", isProvinceMapQuestion || isCapitalMapQuestion);
   worldMap.classList.toggle("world-map--europe", showEuropeMap);
   // Stel de kaartlagen ook direct in; zo kan een oude CSS-klasse nooit
   // de Europese kaart boven op de wereldkaart laten staan.
@@ -1802,10 +1803,12 @@ function renderQuestion() {
   worldMap.querySelector("#europe-map-layer").style.display = showEuropeMap ? "inline" : "none";
   mapHint.textContent = isProvinceMapQuestion
     ? "Klik op de provincie die wordt gevraagd."
-    : "Klik op de kaart waar je denkt dat de plek ligt.";
+    : isCapitalMapQuestion
+      ? "De stip geeft een stad aan. Kies de juiste naam."
+      : "Klik op de kaart waar je denkt dat de plek ligt.";
   questionTitle.textContent = question.question;
   quizPrompt.textContent = isMapQuestion
-    ? (isProvinceMapQuestion ? `Provinciekaart · zoek ${question.place}` : `Kaartvraag · zoek ${question.place} op de kaart`)
+    ? (isCapitalMapQuestion ? "Hoofdsteden · herken de stad op de kaart" : isProvinceMapQuestion ? `Provinciekaart · zoek ${question.place}` : `Kaartvraag · zoek ${question.place} op de kaart`)
     : isFlagQuestion ? "Vlaggenquiz · kies de juiste vlag" : `Boogschietvraag · op ontdekking in ${activeArea}`;
   areaName.textContent = activeArea.toUpperCase();
   progressLabel.textContent = `Vraag ${questionIndex + 1} van ${quizQuestionTotal}`;
@@ -1821,7 +1824,8 @@ function renderQuestion() {
   mapMarkers.replaceChildren();
   provinceMapLayer.querySelectorAll(".province-map-shape.is-picked").forEach((shape) => shape.classList.remove("is-picked"));
 
-  if (isMapQuestion) {
+  if (isCapitalMapQuestion) showCapitalMapMarker(question.x, question.y);
+  if (isMapQuestion && !isCapitalMapQuestion) {
     startQuestionTimer();
     updateGameStats();
     return;
@@ -1846,6 +1850,16 @@ function renderQuestion() {
   aimAtTarget(answerList.firstElementChild);
   startQuestionTimer();
   updateGameStats();
+}
+
+function showCapitalMapMarker(x, y) {
+  const marker = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+  marker.setAttribute("cx", x);
+  marker.setAttribute("cy", y);
+  marker.setAttribute("r", String(Math.max(4, 8 / mapZoom.getScale())));
+  marker.setAttribute("class", "map-feedback-marker map-feedback-marker--choice");
+  marker.setAttribute("aria-label", "Aangegeven stad");
+  mapMarkers.append(marker);
 }
 
 function showMapMarker(location, type, x = location.x, y = location.y) {
@@ -1945,6 +1959,13 @@ arena.addEventListener("pointermove", (event) => {
 
 function shootAnswer(selected, button) {
   if (answered) return;
+  if (roundQuestions[questionIndex]?.type === "capital_map") {
+    clearInterval(timerId);
+    answered = true;
+    hintButton.disabled = true;
+    finishShot(selected, button);
+    return;
+  }
   clearInterval(timerId);
   answered = true;
   hintButton.disabled = true;
