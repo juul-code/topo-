@@ -1705,6 +1705,12 @@ function renderQuestion() {
   const isProvinceMapQuestion = Boolean(question.provinceMode);
   arena.hidden = isMapQuestion;
   mapArena.hidden = !isMapQuestion;
+  const mapView = isProvinceMapQuestion
+    ? "405 40 545 355"
+    : activeArea === "Europa"
+      ? "420 40 365 238"
+      : "0 0 1043 681";
+  mapZoom.setBase(mapView);
   worldMap.classList.toggle("world-map--provinces", isProvinceMapQuestion);
   worldMap.classList.toggle("world-map--europe", !isProvinceMapQuestion && activeArea === "Europa");
   mapHint.textContent = isProvinceMapQuestion
