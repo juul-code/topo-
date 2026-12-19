@@ -451,13 +451,18 @@
       const output = document.querySelector("#active-player-count");
       if (!output || !adminAccessToken) return;
       try {
-        // Quizzen hebben een harde tijdslimiet van 60 seconden; 90 seconden vangt korte verbindingshaperingen op.
-        const cutoff = new Date(Date.now() - 90_000).toISOString();
-        const active = await adminRequest(`topo_quiz_sessions?select=id&finished_at=is.null&created_at=gte.${encodeURIComponent(cutoff)}&expires_at=gt.${encodeURIComponent(new Date().toISOString())}`);
-        output.textContent = String(active.length);
-        output.title = "Actieve, niet-afgeronde quizsessies in de afgelopen 90 seconden";
+        const response = await fetch(SUPABASE_URL + "/functions/v1/topo-quiz", {
+          method: "POST",
+          headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY, "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "active_count" })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || "Spelersaantal fout (" + response.status + ")");
+        if (!Number.isInteger(result.activePlayers)) throw new Error("De server stuurde geen geldig spelersaantal terug.");
+        output.textContent = String(result.activePlayers);
+        output.title = "Actieve quizsessies van de afgelopen 2 minuten";
       } catch (error) {
-        output.textContent = "—";
+        output.textContent = "Fout";
         output.title = "Spelersaantal kon niet worden opgehaald: " + error.message;
       }
     }
