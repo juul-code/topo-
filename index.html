@@ -1925,8 +1925,8 @@ function showCapitalMapMarker(x, y) {
   marker.setAttribute("cy", markerY);
   const markerScale = mapZoom.getScale();
   const isEuropeDot = activeArea === "Europa";
-  marker.setAttribute("r", String(isEuropeDot ? Math.max(4, 7 / markerScale) : Math.max(9, 15 / markerScale)));
-  marker.style.strokeWidth = String(isEuropeDot ? Math.max(1.5, 2.5 / markerScale) : Math.max(3, 4 / markerScale));
+  marker.setAttribute("r", String(isEuropeDot ? Math.max(2.5, 4 / markerScale) : Math.max(9, 15 / markerScale)));
+  marker.style.strokeWidth = String(isEuropeDot ? Math.max(1, 1.5 / markerScale) : Math.max(3, 4 / markerScale));
   marker.setAttribute("class", "map-feedback-marker map-feedback-marker--choice");
   marker.setAttribute("aria-label", "Aangegeven stad");
   mapMarkers.append(marker);
