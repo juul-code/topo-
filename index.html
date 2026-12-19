@@ -182,14 +182,17 @@ h1, h2, h3, p { margin-top: 0; }
 .answer-option.flag-option { width:100%; min-width:0; min-height:105px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:7px; padding:8px 2px; border:1px solid #dfe8dc; border-radius:13px; background:#fff; box-shadow:0 3px 10px rgba(37,72,48,.07); color:#294536; text-align:center; }
 .answer-option.flag-option::before { display:none; }
 .answer-option.flag-option:hover:not(:disabled) { border-color:#83a982; background:#f8fbf6; transform:translateY(-3px); }
-.flag-symbol { display:block; font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif; font-size:clamp(38px,5vw,58px); line-height:1.15; filter:drop-shadow(0 2px 2px rgba(0,0,0,.08)); }
+.flag-symbol { display:flex; width:100%; min-height:54px; align-items:center; justify-content:center; }
+.flag-image { display:block; width:min(100%,76px); height:48px; object-fit:contain; filter:drop-shadow(0 2px 2px rgba(0,0,0,.08)); }
+.flag-symbol-fallback { font-size:38px; line-height:1; }
+
 .flag-option.correct { border:2px solid #78a875; background:#eef6eb; }
 .flag-option.incorrect { border:2px solid #e7a18a; background:#fff1eb; }
 @media (max-width:600px) {
   .flag-quiz-arena { min-height:155px; height:155px; }
   .flag-quiz-arena .arena-targets { top:50%; right:7px; left:7px; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; }
   .answer-option.flag-option { min-height:92px; padding:6px 1px; border-radius:9px; }
-  .flag-symbol { font-size:clamp(28px,8vw,42px); }
+  .flag-symbol { min-height:42px; }\n  .flag-image { width:min(100%,58px); height:36px; }
 }
 .target-option:hover .target-board, .target-option:focus-visible .target-board { transform: scale(1.08); box-shadow: 0 7px 17px rgba(34,68,42,.32); }
 .target-option.correct .target-board { box-shadow: 0 0 0 4px #75ae71, 0 5px 12px rgba(34,68,42,.25); }
@@ -1741,9 +1744,10 @@ const FLAG_COUNTRY_CODES = {
   "Nieuw-Zeeland":"NZ","Zwitserland":"CH","Noorwegen":"NO","Zweden":"SE","Finland":"FI","Polen":"PL",
   "Griekenland":"GR","Turkije":"TR","India":"IN","Zuid-Afrika":"ZA","Egypte":"EG","Marokko":"MA"
 };
-function countryFlagEmoji(country) {
+function countryFlagImage(country) {
   const code = FLAG_COUNTRY_CODES[country];
-  return code ? String.fromCodePoint(...[...code].map((letter) => 127397 + letter.charCodeAt(0))) : "🏳️";
+  if (!code) return '<span class="flag-symbol-fallback" aria-hidden="true">🏳️</span>';
+  return `<img class="flag-image" src="https://flagcdn.com/w160/${code.toLowerCase()}.png" alt="" loading="eager" decoding="async">`;
 }
 
 function renderQuestion() {
