@@ -1352,6 +1352,7 @@ const quizModes = {
 function openModeDialog(area) {
   selectedModeArea = ["Nederland","Europa","De wereld"].includes(area) ? area : "Nederland";
   selectedQuizMode = "all";
+  if (leaderboardArea) { leaderboardArea.value = selectedModeArea; renderLeaderboard(); }
   modeAreaLabel.textContent = selectedModeArea;
   modeOptions.replaceChildren();
   quizModes[selectedModeArea].forEach(([value,title,description]) => {
