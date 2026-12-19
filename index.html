@@ -700,7 +700,7 @@ body { background: #f5f4ee; }
         <div class="hero-copy">
           <div class="eyebrow"><span class="eyebrow-dot"></span> TOPOGRAFIE OEFENEN</div>
           <h1>Waar ligt <span>het?</span></h1>
-          <p class="hero-text">Oefen met Nederland, Europa en de wereld. Beantwoord vragen en wijs plaatsen aan op de kaart.</p>
+          <p class="hero-text">Oefen met Nederland, Europa, de wereld en vlaggen. Beantwoord vragen en wijs plaatsen aan op de kaart.</p>
           <div class="hero-actions">
             <button class="button button-primary" type="button" data-start-quiz>Start een quiz <span aria-hidden="true">→</span></button>
             <a class="text-link" href="#gebieden">Kies een leergebied <span aria-hidden="true">↓</span></a>
@@ -741,6 +741,9 @@ body { background: #f5f4ee; }
           </button>
           <button class="area-card area-world" type="button" data-area="De wereld">
             <span class="area-icon area-icon--world" aria-hidden="true">WERELD</span><span class="area-content"><strong>De wereld</strong><small>Landen, hoofdsteden en oceanen</small><span class="area-count">400 vragen in de pool</span></span><span class="area-arrow" aria-hidden="true">→</span>
+          </button>
+          <button class="area-card area-flags" type="button" data-area="Vlaggen">
+            <span class="area-icon area-icon--flags" aria-hidden="true">🏳️</span><span class="area-content"><strong>Vlaggen</strong><small>Herken vlaggen van landen</small><span class="area-count">10 vragen beschikbaar</span></span><span class="area-arrow" aria-hidden="true">→</span>
           </button>
         </div>
         <section class="leaderboard" aria-labelledby="leaderboard-title">
@@ -800,7 +803,7 @@ body { background: #f5f4ee; }
       <button class="fullscreen-toggle" type="button" aria-label="Volledig scherm openen" title="Volledig scherm">⛶</button>
       <button class="dialog-close" type="button" aria-label="Quiz sluiten">×</button>
       <div class="quiz-content">
-        <div class="quiz-kicker"><span class="eyebrow-dot"></span><span>TOPOQUIZ <span class="quiz-area-name">NEDERLAND</span></span><label class="map-selector">LEERKAART <select class="game-area-select" aria-label="Kies een kaart om te leren"><option value="Nederland">Nederland</option><option value="Europa">Europa</option><option value="De wereld">De wereld</option></select></label><span class="quiz-mix-label">BOOGSCHIETEN + WERELDKAART</span><span class="quiz-progress-label">Vraag 1</span></div>
+        <div class="quiz-kicker"><span class="eyebrow-dot"></span><span>TOPOQUIZ <span class="quiz-area-name">NEDERLAND</span></span><label class="map-selector">LEERKAART <select class="game-area-select" aria-label="Kies een kaart om te leren"><option value="Nederland">Nederland</option><option value="Europa">Europa</option><option value="De wereld">De wereld</option><option value="Vlaggen">Vlaggen</option></select></label><span class="quiz-mix-label">BOOGSCHIETEN + WERELDKAART</span><span class="quiz-progress-label">Vraag 1</span></div>
         <div class="game-stats" aria-label="Spelstatistieken">
           <div class="game-stat"><span class="game-stat-icon">⭐</span><span><small>PUNTEN</small><strong class="game-points">0</strong></span></div>
           <div class="game-stat"><span class="game-stat-icon">🔥</span><span><small>REEKS</small><strong class="game-streak">0x</strong></span></div>
@@ -1360,9 +1363,12 @@ const quizModes = {
     ["rivers","Alleen rivieren","Oefen de rivieren van de wereld"],
     ["mountains","Alleen gebergten","Oefen de gebergten van de wereld"]
   ]
+  , "Vlaggen": [
+    ["flags","Vlaggen oefenen","Herken bij welk land een vlag hoort"]
+  ]
 };
 function openModeDialog(area) {
-  selectedModeArea = ["Nederland","Europa","De wereld"].includes(area) ? area : "Nederland";
+  selectedModeArea = ["Nederland","Europa","De wereld","Vlaggen"].includes(area) ? area : "Nederland";
   selectedQuizMode = "all";
   if (leaderboardArea) { leaderboardArea.value = selectedModeArea; renderLeaderboard(); }
   modeAreaLabel.textContent = selectedModeArea;
@@ -2011,7 +2017,7 @@ function buildQuestionDeck(area) {
 async function startQuiz(area = "Nederland", mode = "all") {
   clearInterval(timerId);
   clearTimeout(shotTimerId);
-  activeArea = ["Nederland", "Europa", "De wereld"].includes(area) ? area : "Nederland";
+  activeArea = ["Nederland", "Europa", "De wereld", "Vlaggen"].includes(area) ? area : "Nederland";
   activeQuizMode = mode;
   areaSelect.value = activeArea;
   const isEuropeQuiz = activeArea === "Europa";
