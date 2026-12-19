@@ -775,7 +775,7 @@ body { background: #f5f4ee; }
           </button>
         </div>
         <section class="leaderboard" aria-labelledby="leaderboard-title">
-          <div class="leaderboard-heading"><div><div class="eyebrow section-eyebrow">JOUW SCORES</div><h2 id="leaderboard-title">Leaderboard</h2></div><label>Gebied <select class="leaderboard-area" aria-label="Kies een gebied voor het leaderboard"><option>Nederland</option><option>Europa</option><option>De wereld</option></select></label></div>
+          <div class="leaderboard-heading"><div><div class="eyebrow section-eyebrow">JOUW SCORES</div><h2 id="leaderboard-title">Leaderboard</h2></div><label>Gebied <select class="leaderboard-area" aria-label="Kies een gebied voor het leaderboard"><option>Nederland</option><option>Europa</option><option>De wereld</option><option>Vlaggen</option></select></label></div>
           <ol class="leaderboard-list" aria-live="polite"></ol>
           <p class="leaderboard-status" aria-live="polite"></p>
         </section>
@@ -1398,7 +1398,7 @@ const quizModes = {
 function openModeDialog(area) {
   selectedModeArea = ["Nederland","Europa","De wereld","Vlaggen"].includes(area) ? area : "Nederland";
   selectedQuizMode = "all";
-  if (leaderboardArea && selectedModeArea !== "Vlaggen") { leaderboardArea.value = selectedModeArea; renderLeaderboard(); }
+  if (leaderboardArea) { leaderboardArea.value = selectedModeArea; renderLeaderboard(); }
   modeAreaLabel.textContent = selectedModeArea;
   modeOptions.replaceChildren();
   quizModes[selectedModeArea].forEach(([value,title,description]) => {
@@ -1985,7 +1985,7 @@ function showResult(reason = "", showCorrectMapLocation = false) {
   const oldRecord = records[activeArea] || 0;
   const newRecord = !devTestMode && score > oldRecord;
   if (!devTestMode) saveRecord(activeArea, score);
-  const leaderboardEligible = !devTestMode && (activeQuizMode === "all" || activeQuizMode === "countries");
+  const leaderboardEligible = !devTestMode && ((activeArea === "Vlaggen" && activeQuizMode === "flags") || (activeArea !== "Vlaggen" && (activeQuizMode === "all" || activeQuizMode === "countries")));
   const message = devTestMode
     ? "Testmodus actief: deze score en dit record worden niet opgeslagen."
     : leaderboardEligible
