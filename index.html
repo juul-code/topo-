@@ -1487,9 +1487,10 @@ async function submitServerAnswer(answerPayload) {
     }
     if (!result.correct) {
       const penaltyText = `-${result.penalty} punten`;
+      const countryText = result.wrongCountry ? "Je moet binnen het juiste land klikken. " : "";
       feedback.textContent = answerPayload.timeout
         ? `Tijd om! ${penaltyText}. Het juiste antwoord was ${result.answerText}.`
-        : `Helaas! ${penaltyText}. Het juiste antwoord was ${result.answerText}.`;
+        : `${countryText}Helaas! ${penaltyText}. Het juiste antwoord was ${result.answerText}.`;
       feedback.classList.add("wrong");
     } else {
       feedback.textContent = `Goed gedaan! +${result.earned} punten`;
