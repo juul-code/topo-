@@ -1923,8 +1923,10 @@ function showCapitalMapMarker(x, y) {
   const marker = document.createElementNS("http://www.w3.org/2000/svg", "circle");
   marker.setAttribute("cx", markerX);
   marker.setAttribute("cy", markerY);
-  marker.setAttribute("r", String(Math.max(9, 15 / mapZoom.getScale())));
-  marker.style.strokeWidth = String(Math.max(3, 4 / mapZoom.getScale()));
+  const markerScale = mapZoom.getScale();
+  const isEuropeDot = activeArea === "Europa";
+  marker.setAttribute("r", String(isEuropeDot ? Math.max(4, 7 / markerScale) : Math.max(9, 15 / markerScale)));
+  marker.style.strokeWidth = String(isEuropeDot ? Math.max(1.5, 2.5 / markerScale) : Math.max(3, 4 / markerScale));
   marker.setAttribute("class", "map-feedback-marker map-feedback-marker--choice");
   marker.setAttribute("aria-label", "Aangegeven stad");
   mapMarkers.append(marker);
