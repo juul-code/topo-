@@ -175,6 +175,13 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     const action = String(body.action || "");
 
+    if (action === "active_count") {
+      const cutoff = new Date(Date.now() - 120_000).toISOString();
+      const active = await db(
+        "topo_quiz_sessions?select=id&finished_at=is.null&created_at=gte." + encodeURIComponent(cutoff) + "&expires_at=gt." + encodeURIComponent(new Date().toISOString()),
+      );
+      return response({ activePlayers: Array.isArray(active) ? active.length : 0 });
+    }
     if (action === "start") {
       const area = String(body.area || "");
       const mode = String(body.mode || "all");
