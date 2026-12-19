@@ -79,6 +79,24 @@
     .slider-label { display:flex; justify-content:space-between; gap:12px; }
     input[type="range"] { min-height:24px; padding:0; accent-color:var(--green); }
     .map-status { min-height:20px; margin:4px 0 0; color:var(--green); font-size:12px; }
+    .dev-tools-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+    .dev-tools-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+    .dev-status { display:inline-flex; align-items:center; gap:7px; color:var(--muted); font-size:12px; font-weight:700; }
+    .dev-status::before { content:""; width:8px; height:8px; border-radius:50%; background:#aeb9ae; }
+    .dev-status[data-state="ok"]::before { background:#3e9255; }
+    .dev-status[data-state="error"]::before { background:#b75b48; }
+    .dev-output { min-height:38px; margin-top:12px; padding:11px 12px; border:1px solid var(--line); border-radius:9px; background:#f8faf6; color:#526358; font-size:12px; white-space:pre-wrap; overflow-wrap:anywhere; }
+    .dev-frame-wrap { margin-top:16px; overflow:hidden; border:1px solid var(--line); border-radius:12px; background:#f3f6f0; }
+    .dev-frame-head { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 12px; border-bottom:1px solid var(--line); background:#fbfcfa; color:var(--muted); font-size:12px; font-weight:700; }
+    #dev-quiz-frame { display:block; width:100%; height:650px; border:0; background:#f9fbf7; }
+    .dev-coordinate { font-variant-numeric:tabular-nums; }
+    .question-search { margin:12px 0 0; }
+    .dev-test-results { display:grid; gap:7px; margin-top:12px; }
+    .dev-test-row { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:9px 11px; border:1px solid var(--line); border-radius:8px; background:#fcfdfb; font-size:12px; }
+    .dev-test-row strong { color:#526358; }
+    .dev-test-row[data-state="ok"] span { color:#36764a; }
+    .dev-test-row[data-state="error"] span { color:#a14f3c; }
+    @media (max-width:700px) { .dev-tools-grid { grid-template-columns:1fr; } #dev-quiz-frame { height:520px; } }
 
     .admin-tabs { display:flex; flex-wrap:wrap; gap:8px; margin:18px 0 6px; }
     .admin-tabs button[aria-selected="true"] { border-color:var(--green); background:var(--green); color:#fff; }
@@ -146,6 +164,40 @@
       <p class="subtle">De wijziging wordt centraal opgeslagen. Bezoekers zien de nieuwe status uiterlijk binnen 10 seconden.</p>
     </section>
 
+    <section class="panel" aria-labelledby="dev-tools-title">
+      <div class="panel-heading">
+        <div><h2 id="dev-tools-title">Quiz test & debug</h2><p class="subtle">Test de echte quiz in een veilige testmodus. Testresultaten veranderen geen highscores of persoonlijke records.</p></div>
+        <span class="dev-status" id="supabase-status" data-state="idle">Supabase nog niet gecontroleerd</span>
+      </div>
+      <div class="dev-tools-grid">
+        <label>Gebied<select id="dev-test-area"><option>Nederland</option><option>Europa</option><option>De wereld</option></select></label>
+        <label>Testtimer<select id="dev-test-timer"><option value="10">10 seconden</option><option value="15">15 seconden</option><option value="30">30 seconden</option><option value="45">45 seconden</option><option value="60" selected>60 seconden</option></select></label>
+        <label style="align-content:end"><span><input id="dev-show-coordinates" type="checkbox" style="width:auto;min-height:0;margin-right:7px">Coördinaten tonen</span></label>
+      </div>
+      <div class="dev-tools-actions">
+        <button type="button" class="primary" id="dev-start-test">Testmodus starten</button>
+        <button type="button" id="dev-skip-question">Vraag overslaan</button>
+        <button type="button" id="dev-reveal-answer">Juiste antwoord tonen</button>
+        <button type="button" id="dev-check-supabase">Supabase-status controleren</button>
+        <button type="button" id="dev-run-tests">Test uitvoeren</button>
+      </div>
+      <p class="dev-output" id="dev-test-status" role="status" aria-live="polite">Start de testmodus om de quiz hier te openen.</p>
+      <p class="dev-output dev-coordinate" id="dev-coordinate-output">Coördinaten verschijnen hier wanneer je de muis over de kaart beweegt.</p>
+      <div class="dev-frame-wrap">
+        <div class="dev-frame-head"><span>Live quiz-test</span><span id="dev-frame-status">Wacht op testquiz…</span></div>
+        <iframe id="dev-quiz-frame" title="TopoWereld testquiz" loading="lazy"></iframe>
+      </div>
+      <div class="panel-heading" style="margin:22px 0 0">
+        <div><h2>Foutenrapport</h2><p class="subtle">JavaScript-fouten en mislukte controles uit deze testomgeving.</p></div>
+      </div>
+      <div class="dev-test-results" id="dev-test-results"><div class="empty">Er zijn nog geen tests uitgevoerd.</div></div>
+      <div class="dev-tools-actions">
+        <button type="button" id="dev-copy-report">Foutenrapport kopiëren</button>
+        <button type="button" id="dev-clear-errors">Meldingen wissen</button>
+      </div>
+      <pre class="dev-output" id="dev-error-report">Nog geen fouten verzameld.</pre>
+    </section>
+
     <section class="panel" aria-labelledby="question-title">
       <div class="panel-heading"><div><h2 id="question-title">Vraag maken</h2><p class="subtle">Een eigen vraag vervangt automatisch een gegenereerde herformulering; de quiz houdt 400 items per gebied.</p></div><button type="button" class="lock-button" id="lock-button">Vergrendelen</button></div>
       <form id="question-form" method="post" onsubmit="return false;">
@@ -162,6 +214,7 @@
         <div class="buttons"><button class="primary" type="submit" id="save-question">Vraag toevoegen</button><button type="button" id="cancel-edit" hidden>Annuleren</button></div>
       </form>
       <div class="panel-heading" style="margin:24px 0 0"><div><h2>Eigen vragen</h2><p class="subtle" id="question-count"></p></div><label class="inline-filter">Gebied<select id="question-filter"><option>Nederland</option><option>Europa</option><option>De wereld</option></select></label></div>
+      <label class="question-search">Vragen zoeken<input id="question-search" type="search" placeholder="Zoek op vraag, antwoord of hint…"></label>
       <div class="list" id="question-list"></div>
       <div class="buttons"><button class="danger" id="reset-questions" type="button">Alle eigen vragen verwijderen</button></div>
     </section>
@@ -229,6 +282,7 @@
     const questionForm = document.querySelector("#question-form");
     const questionFilter = document.querySelector("#question-filter");
     const questionList = document.querySelector("#question-list");
+    const questionSearch = document.querySelector("#question-search");
     const leaderboardFilter = document.querySelector("#leaderboard-filter");
     const leaderboardList = document.querySelector("#leaderboard-list");
     const cancelEdit = document.querySelector("#cancel-edit");
@@ -451,9 +505,165 @@
     maintenanceEnableButton.addEventListener("click", () => setMaintenanceMode(true));
     maintenanceDisableButton.addEventListener("click", () => setMaintenanceMode(false));
 
+    const devQuizFrame = document.querySelector("#dev-quiz-frame");
+    const devFrameStatus = document.querySelector("#dev-frame-status");
+    const devTestStatus = document.querySelector("#dev-test-status");
+    const devCoordinateOutput = document.querySelector("#dev-coordinate-output");
+    const devSupabaseStatus = document.querySelector("#supabase-status");
+    const devTestResults = document.querySelector("#dev-test-results");
+    const devErrorReport = document.querySelector("#dev-error-report");
+    const devErrors = [];
+    let devFrameReady = false;
+    let lastDevTestRows = [];
+    function addDevError(message, source = "developer-paneel") {
+      const entry = { time: new Date().toLocaleString("nl-NL"), source, message: String(message || "Onbekende fout") };
+      devErrors.push(entry);
+      if (devErrors.length > 50) devErrors.shift();
+      renderDevErrorReport();
+    }
+    function renderDevErrorReport() {
+      devErrorReport.textContent = devErrors.length
+        ? devErrors.map((item) => `[${item.time}] ${item.source}: ${item.message}`).join("\\n")
+        : "Nog geen fouten verzameld.";
+    }
+    window.addEventListener("error", (event) => addDevError(event.message || "JavaScript-fout"));
+    window.addEventListener("unhandledrejection", (event) => addDevError(event.reason?.message || String(event.reason || "Promise-fout")));
+    window.addEventListener("message", (event) => {
+      if (event.origin !== location.origin || event.source !== devQuizFrame.contentWindow) return;
+      const data = event.data || {};
+      if (data.type === "topo-dev-ready") {
+        devFrameReady = true;
+        devFrameStatus.textContent = "Verbonden";
+        devTestStatus.textContent = "Testquiz verbonden. Je kunt nu een test starten.";
+      } else if (data.type === "topo-dev-coordinates") {
+        const target = Number.isFinite(data.targetX) && Number.isFinite(data.targetY)
+          ? ` · doel: X ${data.targetX.toFixed(2)}, Y ${data.targetY.toFixed(2)}`
+          : "";
+        devCoordinateOutput.textContent = `${data.place || "Kaart"} · cursor: X ${data.x.toFixed(2)}, Y ${data.y.toFixed(2)}${target}`;
+      } else if (data.type === "topo-dev-state") {
+        if (data.index) devTestStatus.textContent = `Testmodus actief · ${data.area} · vraag ${data.index} van ${data.total} · ${data.timeLeft ?? "—"} sec.`;
+      } else if (data.type === "topo-dev-error") {
+        addDevError(data.message, "quiz-iframe");
+        devTestStatus.textContent = "Er is een fout gemeld vanuit de testquiz.";
+      }
+    });
+    function sendDevCommand(type, extra = {}) {
+      if (!devFrameReady || !devQuizFrame.contentWindow) {
+        devTestStatus.textContent = "De testquiz is nog aan het laden. Probeer het zo opnieuw.";
+        return;
+      }
+      devQuizFrame.contentWindow.postMessage({ type, ...extra }, location.origin);
+    }
+    document.querySelector("#dev-start-test").addEventListener("click", () => {
+      if (!devFrameReady) {
+        devQuizFrame.src = "index.html?devtools=1";
+        devTestStatus.textContent = "Testquiz wordt geladen…";
+        return;
+      }
+      sendDevCommand("topo-dev-start", {
+        area: document.querySelector("#dev-test-area").value,
+        seconds: Number(document.querySelector("#dev-test-timer").value),
+        showCoordinates: document.querySelector("#dev-show-coordinates").checked
+      });
+    });
+    document.querySelector("#dev-skip-question").addEventListener("click", () => sendDevCommand("topo-dev-next"));
+    document.querySelector("#dev-reveal-answer").addEventListener("click", () => sendDevCommand("topo-dev-reveal"));
+    document.querySelector("#dev-test-timer").addEventListener("change", () => {
+      sendDevCommand("topo-dev-timer", { seconds: Number(document.querySelector("#dev-test-timer").value) });
+    });
+    document.querySelector("#dev-show-coordinates").addEventListener("change", (event) => {
+      sendDevCommand("topo-dev-coordinates", { enabled: event.target.checked });
+      devCoordinateOutput.textContent = event.target.checked ? "Beweeg je muis over de kaart…" : "Coördinatenweergave uitgeschakeld.";
+    });
+    async function checkDevSupabase() {
+      devSupabaseStatus.textContent = "Supabase controleren…";
+      devSupabaseStatus.dataset.state = "idle";
+      try {
+        const [rows, edgeResponse] = await Promise.all([
+          adminRequest("topo_questions?select=id&limit=1"),
+          fetch(`${SUPABASE_URL}/functions/v1/topo-quiz`, { method: "OPTIONS", headers: { apikey: SUPABASE_KEY } })
+        ]);
+        if (!edgeResponse.ok) throw new Error(`Quizserver reageert met HTTP ${edgeResponse.status}`);
+        devSupabaseStatus.textContent = `Database online · quizserver bereikbaar · ${rows.length ? "vragen gevonden" : "geen vragen gevonden"}`;
+        devSupabaseStatus.dataset.state = "ok";
+        return { ok: true, message: devSupabaseStatus.textContent };
+      } catch (error) {
+        devSupabaseStatus.textContent = "Supabase-controle mislukt";
+        devSupabaseStatus.dataset.state = "error";
+        addDevError(error.message, "Supabase-status");
+        return { ok: false, message: error.message };
+      }
+    }
+    document.querySelector("#dev-check-supabase").addEventListener("click", checkDevSupabase);
+    function renderDevTests(rows) {
+      lastDevTestRows = rows;
+      devTestResults.replaceChildren();
+      rows.forEach((result) => {
+        const row = document.createElement("div");
+        row.className = "dev-test-row";
+        row.dataset.state = result.ok ? "ok" : "error";
+        const label = document.createElement("strong");
+        label.textContent = result.name;
+        const value = document.createElement("span");
+        value.textContent = result.ok ? "✓ " + result.message : "✕ " + result.message;
+        row.append(label, value);
+        devTestResults.append(row);
+      });
+      if (!rows.length) devTestResults.innerHTML = '<div class="empty">Geen testresultaten.</div>';
+    }
+    async function runDeveloperTests() {
+      const rows = [];
+      devTestStatus.textContent = "Tests uitvoeren…";
+      const supabase = await checkDevSupabase();
+      rows.push({ name: "Supabase database + quizserver", ...supabase });
+      const questionIssues = questions.filter((item) => !Array.isArray(item.answers) || item.answers.length !== 4 || new Set(item.answers.map((answer) => String(answer).trim().toLocaleLowerCase())).size !== 4 || !Number.isInteger(Number(item.correct)) || Number(item.correct) < 0 || Number(item.correct) > 3);
+      rows.push({ name: "Eigen vragen controleren", ok: questionIssues.length === 0, message: questionIssues.length ? `${questionIssues.length} vraag/vragen hebben ongeldige antwoorden of antwoordindex.` : `${questions.length} eigen vragen gecontroleerd.` });
+      const locations = window.TOPO_MAP_DATA?.locations || [];
+      const badLocations = locations.filter((item) => !Number.isFinite(Number(item.x)) || !Number.isFinite(Number(item.y)));
+      rows.push({ name: "Kaartcoördinaten", ok: locations.length > 0 && badLocations.length === 0, message: badLocations.length ? `${badLocations.length} locaties hebben ongeldige coördinaten.` : `${locations.length} locaties hebben geldige X/Y-coördinaten.` });
+      rows.push({ name: "Testquiz iframe", ok: devFrameReady, message: devFrameReady ? "De quiz is verbonden met het developer-paneel." : "Start de testmodus om de quiz te verbinden." });
+      renderDevTests(rows);
+      const failed = rows.filter((item) => !item.ok);
+      devTestStatus.textContent = failed.length ? `${failed.length} controle(s) hebben aandacht nodig.` : "Alle controles zijn geslaagd.";
+      failed.forEach((item) => addDevError(item.message, item.name));
+    }
+    document.querySelector("#dev-run-tests").addEventListener("click", runDeveloperTests);
+    document.querySelector("#dev-copy-report").addEventListener("click", async () => {
+      const report = [
+        "TopoWereld foutenrapport",
+        "Datum: " + new Date().toLocaleString("nl-NL"),
+        "Supabase: " + devSupabaseStatus.textContent,
+        "Tests:",
+        ...lastDevTestRows.map((item) => `- ${item.name}: ${item.ok ? "OK" : "FOUT"} — ${item.message}`),
+        "Fouten:",
+        ...(devErrors.length ? devErrors.map((item) => `- [${item.time}] ${item.source}: ${item.message}`) : ["- Geen fouten verzameld."])
+      ].join("\\n");
+      try {
+        await navigator.clipboard.writeText(report);
+        announce("Foutenrapport gekopieerd.");
+      } catch {
+        devErrorReport.textContent = report;
+        announce("Kopiëren is niet gelukt. Het rapport staat hieronder; selecteer en kopieer het handmatig.", true);
+      }
+    });
+    document.querySelector("#dev-clear-errors").addEventListener("click", () => {
+      devErrors.length = 0;
+      lastDevTestRows = [];
+      renderDevErrorReport();
+      renderDevTests([]);
+      announce("Foutenrapport gewist.");
+    });
+    function loadDevQuizFrame() {
+      if (!devQuizFrame.src || devQuizFrame.src === "about:blank") {
+        devQuizFrame.src = "index.html?devtools=1";
+        devFrameStatus.textContent = "Quiz laden…";
+      }
+    }
+
     async function unlockAdmin() {
       await loadAdminData();
       unlocked = true;
+      loadDevQuizFrame();
       authPanel.hidden = true;
       adminContent.hidden = false;
       announce("Ingelogd. Vragen en scores worden vanuit Supabase beheerd.");
@@ -561,9 +771,10 @@
     }
     function renderQuestions() {
       const area = questionFilter.value;
-      const items = questions.filter((item) => item.area === area);
-      const used = questions.filter((item) => item.area === area).length;
-      document.querySelector("#question-count").textContent = `${used} van maximaal ${LIMITS[area]} eigen vragen`;
+      const allItems = questions.filter((item) => item.area === area);
+      const query = (questionSearch?.value || "").trim().toLocaleLowerCase("nl-NL");
+      const items = allItems.filter((item) => !query || [item.question, ...(item.answers || []), item.hint || ""].join(" ").toLocaleLowerCase("nl-NL").includes(query));
+      document.querySelector("#question-count").textContent = `${items.length} van ${allItems.length} eigen vragen zichtbaar · maximaal ${LIMITS[area]}`;
       questionList.replaceChildren();
       if (!items.length) {
         questionList.innerHTML = '<div class="empty">Je hebt nog geen eigen vragen voor dit gebied.</div>';
@@ -650,6 +861,7 @@
     });
     cancelEdit.addEventListener("click", clearQuestionForm);
     questionFilter.addEventListener("change", renderQuestions);
+    questionSearch.addEventListener("input", renderQuestions);
     document.querySelector("#reset-questions").addEventListener("click", () => {
       if (!questions.length || !confirm("Alle zelfgemaakte vragen verwijderen?")) return;
       questions = [];
