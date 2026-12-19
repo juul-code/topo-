@@ -178,18 +178,18 @@ h1, h2, h3, p { margin-top: 0; }
 .flag-quiz-arena { min-height: 205px; height: 205px; background: linear-gradient(145deg,#f7faf4,#e8f0e5); }
 .flag-quiz-arena::before, .flag-quiz-arena::after { display:none; }
 .flag-quiz-arena .arena-hint, .flag-quiz-arena .arena-archer { display:none; }
-.flag-quiz-arena .arena-targets { top:50%; transform:translateY(-50%); right:18px; left:18px; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
-.answer-option.flag-option { min-height:118px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:9px; padding:12px 5px; border:1px solid #dfe8dc; border-radius:13px; background:#fff; box-shadow:0 3px 10px rgba(37,72,48,.07); color:#294536; text-align:center; }
+.flag-quiz-arena .arena-targets { top:50%; transform:translateY(-50%); right:10px; left:10px; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+.answer-option.flag-option { width:100%; min-width:0; min-height:105px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:7px; padding:8px 2px; border:1px solid #dfe8dc; border-radius:13px; background:#fff; box-shadow:0 3px 10px rgba(37,72,48,.07); color:#294536; text-align:center; }
 .answer-option.flag-option::before { display:none; }
 .answer-option.flag-option:hover:not(:disabled) { border-color:#83a982; background:#f8fbf6; transform:translateY(-3px); }
 .flag-symbol { display:block; font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif; font-size:clamp(38px,5vw,58px); line-height:1.15; filter:drop-shadow(0 2px 2px rgba(0,0,0,.08)); }
 .flag-option.correct { border:2px solid #78a875; background:#eef6eb; }
 .flag-option.incorrect { border:2px solid #e7a18a; background:#fff1eb; }
 @media (max-width:600px) {
-  .flag-quiz-arena { min-height:220px; height:220px; }
-  .flag-quiz-arena .arena-targets { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-  .answer-option.flag-option { min-height:86px; }
-  .flag-symbol { font-size:46px; }
+  .flag-quiz-arena { min-height:155px; height:155px; }
+  .flag-quiz-arena .arena-targets { top:50%; right:7px; left:7px; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; }
+  .answer-option.flag-option { min-height:92px; padding:6px 1px; border-radius:9px; }
+  .flag-symbol { font-size:clamp(28px,8vw,42px); }
 }
 .target-option:hover .target-board, .target-option:focus-visible .target-board { transform: scale(1.08); box-shadow: 0 7px 17px rgba(34,68,42,.32); }
 .target-option.correct .target-board { box-shadow: 0 0 0 4px #75ae71, 0 5px 12px rgba(34,68,42,.25); }
