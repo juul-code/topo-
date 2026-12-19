@@ -343,7 +343,7 @@ Deno.serve(async (req: Request) => {
         correctAnswers,
         finished,
         answerText: question.kind === "map"
-          ? question.place
+          ? (question.countryMode ? question.country : question.place)
           : question.answers[question.correct_index ?? 0],
         correctIndex: question.correct_index,
         correctX: question.map_x,
