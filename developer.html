@@ -79,6 +79,9 @@
     .slider-label { display:flex; justify-content:space-between; gap:12px; }
     input[type="range"] { min-height:24px; padding:0; accent-color:var(--green); }
     .map-status { min-height:20px; margin:4px 0 0; color:var(--green); font-size:12px; }
+    .dev-player-count { display:flex; align-items:center; gap:10px; padding:12px 14px; border:1px solid var(--line); border-radius:10px; background:var(--mint); color:var(--ink); }
+    .dev-player-count strong { color:var(--green); font-size:24px; line-height:1; }
+    .dev-player-count span { color:var(--muted); font-size:13px; font-weight:600; }
     .dev-tools-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
     .dev-tools-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
     .dev-status { display:inline-flex; align-items:center; gap:7px; color:var(--muted); font-size:12px; font-weight:700; }
@@ -170,6 +173,7 @@
         <span class="dev-status" id="supabase-status" data-state="idle">Supabase nog niet gecontroleerd</span>
       </div>
       <div class="dev-tools-grid">
+        <div class="dev-player-count" aria-live="polite"><strong id="active-player-count">—</strong><span>spelers spelen nu</span></div>
         <label>Gebied<select id="dev-test-area"><option>Nederland</option><option>Europa</option><option>De wereld</option></select></label>
         <label>Testtimer<select id="dev-test-timer"><option value="10">10 seconden</option><option value="15">15 seconden</option><option value="30">30 seconden</option><option value="45">45 seconden</option><option value="60" selected>60 seconden</option></select></label>
         <label style="align-content:end"><span><input id="dev-show-coordinates" type="checkbox" style="width:auto;min-height:0;margin-right:7px">Coördinaten tonen</span></label>
@@ -219,31 +223,6 @@
       <div class="buttons"><button class="danger" id="reset-questions" type="button">Alle eigen vragen verwijderen</button></div>
     </section>
 
-    <section class="panel" aria-labelledby="map-calibration-title">
-      <div class="panel-heading"><div><h2 id="map-calibration-title">Kaartlocaties afstellen</h2><p class="subtle">Kies een land en verschuif de markering met de X- en Y-schuifregelaars. Je ziet de plek direct op de kaart.</p></div></div>
-      <div class="field-grid">
-        <label>Gebied<select id="map-calibration-area"><option>Europa</option><option>De wereld</option></select></label>
-        <label>Land<select id="map-calibration-country"></select></label>
-        <div class="full map-preview-wrap">
-          <div class="map-zoom-controls" aria-label="Kaart in- en uitzoomen">
-            <button type="button" class="map-calibration-zoom-in" aria-label="Inzoomen" title="Inzoomen">+</button>
-            <button type="button" class="map-calibration-zoom-out" aria-label="Uitzoomen" title="Uitzoomen">−</button>
-            <button type="button" class="map-calibration-zoom-reset" aria-label="Zoom terugzetten" title="Zoom terugzetten">⌂</button>
-          </div>
-          <div class="map-preview">
-          <svg id="map-calibration-preview" viewBox="0 0 1043 681" role="img" aria-label="Kaartvoorbeeld met de gekozen markering">
-            <image href="country-boundaries.svg" x="0" y="0" width="1043" height="681" preserveAspectRatio="none"></image>
-            <circle id="map-calibration-marker" cx="0" cy="0" r="12"></circle>
-          </svg>
-          </div>
-        </div>
-        <label class="slider-control"><span class="slider-label"><span>X-correctie (links/rechts)</span><output id="map-calibration-x-value">0</output></span><input id="map-calibration-x" type="range" min="-300" max="300" step="1" value="0"></label>
-        <label class="slider-control"><span class="slider-label"><span>Y-correctie (omhoog/omlaag)</span><output id="map-calibration-y-value">0</output></span><input id="map-calibration-y" type="range" min="-300" max="300" step="1" value="0"></label>
-        <p class="map-status full" id="map-calibration-status" aria-live="polite"></p>
-      </div>
-      <div class="buttons"><button type="button" id="reset-map-country">Dit land terugzetten</button><button type="button" class="danger" id="reset-map-all">Alle kaartaanpassingen wissen</button></div>
-    </section>
-
     <section class="panel" aria-labelledby="leaderboard-title">
       <div class="panel-heading"><div><h2 id="leaderboard-title">Leaderboard aanpassen</h2><p class="subtle">Pas namen, gebieden en punten aan. De quizrecords worden daarna bijgewerkt.</p></div><label class="inline-filter">Gebied<select id="leaderboard-filter"><option value="all">Alle gebieden</option><option>Nederland</option><option>Europa</option><option>De wereld</option></select></label></div>
       <div class="list" id="leaderboard-list"></div>
@@ -274,7 +253,6 @@
   <script>
     const QUESTION_KEY = "topowereld-custom-questions-v1";
     const LEADERBOARD_KEY = "topowereld-leaderboard-v1";
-    const MAP_ADJUSTMENTS_KEY = "topowereld-map-location-adjustments-v1";
     const SUPABASE_URL = "https://nrrtsohocymezcjjxmuu.supabase.co";
     const SUPABASE_KEY = "sb_publishable_qgefxjD7VPCrckWDc40KRw_kEQfYe1t";
     const LIMITS = { Nederland: 354, Europa: 300, "De wereld": 146 };
@@ -291,133 +269,17 @@
     const loginForm = document.querySelector("#login-form");
     const authTitle = document.querySelector("#auth-title");
     const authDescription = document.querySelector("#auth-description");
-    const mapCalibrationArea = document.querySelector("#map-calibration-area");
-    const mapCalibrationCountry = document.querySelector("#map-calibration-country");
-    const mapCalibrationPreview = document.querySelector("#map-calibration-preview");
-    const mapCalibrationZoom = window.attachTopoMapZoom(mapCalibrationPreview, {
-      zoomIn: document.querySelector(".map-calibration-zoom-in"),
-      zoomOut: document.querySelector(".map-calibration-zoom-out"),
-      reset: document.querySelector(".map-calibration-zoom-reset")
-    });
-    const mapCalibrationMarker = document.querySelector("#map-calibration-marker");
-    const mapCalibrationX = document.querySelector("#map-calibration-x");
-    const mapCalibrationY = document.querySelector("#map-calibration-y");
-    const mapCalibrationXValue = document.querySelector("#map-calibration-x-value");
-    const mapCalibrationYValue = document.querySelector("#map-calibration-y-value");
-    const mapCalibrationStatus = document.querySelector("#map-calibration-status");
     const maintenanceStatus = document.querySelector("#maintenance-status");
     const maintenanceMessageInput = document.querySelector("#maintenance-message-input");
     const maintenanceEnableButton = document.querySelector("#maintenance-enable");
     const maintenanceDisableButton = document.querySelector("#maintenance-disable");
     let maintenanceEnabled = false;
-    function resizeCalibrationMarker() {
-      const scale = mapCalibrationZoom.getScale();
-      mapCalibrationMarker.setAttribute("r", Math.max(3, 12 / scale));
-      mapCalibrationMarker.style.strokeWidth = `${Math.max(1, 4 / scale)}`;
-    }
-    mapCalibrationPreview.addEventListener("topomapzoom", resizeCalibrationMarker);
     const legacyQuestions = readArray(QUESTION_KEY);
     let questions = [];
     let scores = [];
     let adminAccessToken = null;
-    let mapAdjustments = readMapCalibrationAdjustments();
     let editingId = null;
     let unlocked = false;
-
-    function readMapCalibrationAdjustments() {
-      try {
-        const saved = JSON.parse(localStorage.getItem(MAP_ADJUSTMENTS_KEY) || "{}");
-        return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
-      } catch { return {}; }
-    }
-    function selectedMapLocation() {
-      return window.TOPO_MAP_DATA.locations.find((location) => location.country === mapCalibrationCountry.value);
-    }
-    function renderMapCalibrationCountries() {
-      const currentCountry = mapCalibrationCountry.value;
-      const countries = mapCalibrationArea.value === "Europa"
-        ? window.TOPO_MAP_DATA.locations.filter((location) => window.TOPO_MAP_DATA.europeanCountries.includes(location.country))
-        : window.TOPO_MAP_DATA.locations;
-      mapCalibrationCountry.replaceChildren();
-      countries.forEach((location) => {
-        const option = document.createElement("option");
-        option.value = location.country;
-        option.textContent = `${location.country} — ${location.place}`;
-        mapCalibrationCountry.append(option);
-      });
-      if (countries.some((location) => location.country === currentCountry)) mapCalibrationCountry.value = currentCountry;
-      mapCalibrationZoom.setBase(mapCalibrationArea.value === "Europa" ? "420 20 330 320" : "0 0 1043 681");
-      renderMapCalibration();
-    }
-    function renderMapCalibration() {
-      const location = selectedMapLocation();
-      if (!location) return;
-      const adjustment = mapAdjustments[location.country] || {};
-      const x = Number(adjustment.x) || 0;
-      const y = Number(adjustment.y) || 0;
-      mapCalibrationX.value = x;
-      mapCalibrationY.value = y;
-      mapCalibrationXValue.value = `${x > 0 ? "+" : ""}${x}`;
-      mapCalibrationYValue.value = `${y > 0 ? "+" : ""}${y}`;
-      mapCalibrationMarker.setAttribute("cx", location.x + x);
-      mapCalibrationMarker.setAttribute("cy", location.y + y + (mapCalibrationArea.value === "Europa" ? 12 : 0));
-      resizeCalibrationMarker();
-      mapCalibrationStatus.textContent = `Markering: ${location.place} (${Math.round(location.x + x)}, ${Math.round(location.y + y)}).`; 
-    }
-    async function saveMapCalibration() {
-      const location = selectedMapLocation();
-      if (!location) return;
-      const x = Number(mapCalibrationX.value);
-      const y = Number(mapCalibrationY.value);
-      if (x === 0 && y === 0) delete mapAdjustments[location.country];
-      else mapAdjustments[location.country] = { x, y };
-      renderMapCalibration();
-      try {
-        const rows = await adminRequest(`topo_questions?select=id&kind=eq.map&country=eq.${encodeURIComponent(location.country)}`);
-        for (const row of rows || []) {
-          await adminRequest(`topo_questions?id=eq.${row.id}`, {
-            method: "PATCH",
-            body: JSON.stringify({ map_x: location.x + x, map_y: location.y + y })
-          });
-        }
-        mapCalibrationStatus.textContent = `Aanpassing voor ${location.country} opgeslagen op de server.`;
-      } catch (error) {
-        mapCalibrationStatus.textContent = error.message || "Opslaan van de kaartlocatie is niet gelukt.";
-      }
-    }
-    mapCalibrationArea.addEventListener("change", renderMapCalibrationCountries);
-    mapCalibrationCountry.addEventListener("change", renderMapCalibration);
-    mapCalibrationX.addEventListener("input", renderMapCalibration);
-    mapCalibrationY.addEventListener("input", renderMapCalibration);
-    mapCalibrationX.addEventListener("change", saveMapCalibration);
-    mapCalibrationY.addEventListener("change", saveMapCalibration);
-    document.querySelector("#reset-map-country").addEventListener("click", () => {
-      const location = selectedMapLocation();
-      if (!location) return;
-      delete mapAdjustments[location.country];
-      mapCalibrationX.value = "0";
-      mapCalibrationY.value = "0";
-      saveMapCalibration();
-    });
-    document.querySelector("#reset-map-all").addEventListener("click", async () => {
-      if (!confirm("Alle handmatige kaartaanpassingen wissen?")) return;
-      mapAdjustments = {};
-      renderMapCalibration();
-      try {
-        for (const location of window.TOPO_MAP_DATA.locations) {
-          const rows = await adminRequest(`topo_questions?select=id&kind=eq.map&country=eq.${encodeURIComponent(location.country)}`);
-          for (const row of rows || []) {
-            await adminRequest(`topo_questions?id=eq.${row.id}`, {
-              method: "PATCH", body: JSON.stringify({ map_x: location.x, map_y: location.y })
-            });
-          }
-        }
-        mapCalibrationStatus.textContent = "Alle kaartaanpassingen zijn teruggezet.";
-      } catch (error) {
-        mapCalibrationStatus.textContent = error.message || "Terugzetten is niet gelukt.";
-      }
-    });
-    renderMapCalibrationCountries();
 
     async function adminRequest(path, options = {}) {
       if (!adminAccessToken) throw new Error("Log eerst in.");
@@ -439,10 +301,9 @@
       return raw ? JSON.parse(raw) : null;
     }
     async function loadAdminData() {
-      const [questionRows, scoreRows, mapRows, siteRows, forbiddenRows, bugReportRows] = await Promise.all([
+      const [questionRows, scoreRows, siteRows, forbiddenRows, bugReportRows] = await Promise.all([
         adminRequest("topo_questions?select=id,area,prompt,answers,correct_index,hint,is_custom&is_custom=eq.true&order=created_at.desc"),
         adminRequest("leaderboard_scores?select=id,area,name,score,created_at&order=score.desc&limit=1000"),
-        adminRequest("topo_questions?select=country,map_x,map_y&kind=eq.map"),
         adminRequest("site_status?select=maintenance_enabled,maintenance_message&id=eq.true"),
         adminRequest("topo_forbidden_names?select=id,name&order=name.asc"),
         adminRequest("topo_bug_reports?select=id,category,description,page_url,status,created_at,resolved_at,ai_status,ai_analysis,ai_reviewed_at&order=created_at.desc&limit=200")
@@ -453,14 +314,6 @@
         answers: item.answers, correct: item.correct_index, hint: item.hint || ""
       }));
       scores = (scoreRows || []).map((item) => ({ ...item }));
-      mapAdjustments = {};
-      for (const row of mapRows || []) {
-        const base = window.TOPO_MAP_DATA.locations.find((item) => item.country === row.country);
-        if (!base) continue;
-        const x = Math.round(Number(row.map_x) - base.x);
-        const y = Math.round(Number(row.map_y) - base.y);
-        if (x || y) mapAdjustments[row.country] = { x, y };
-      }
       if (!questions.length && legacyQuestions.length) {
         questions = legacyQuestions.map((item) => ({ ...item, id: null }));
         await saveQuestions();
@@ -469,7 +322,6 @@
       renderScores();
       renderForbiddenNames(forbiddenRows || []);
       renderBugReports(bugReportRows || []);
-      renderMapCalibration();
     }
     function renderMaintenanceStatus(status) {
       const enabled = Boolean(status?.maintenance_enabled);
@@ -594,6 +446,22 @@
       }
     }
     document.querySelector("#dev-check-supabase").addEventListener("click", checkDevSupabase);
+
+    async function refreshActivePlayerCount() {
+      const output = document.querySelector("#active-player-count");
+      if (!output || !adminAccessToken) return;
+      try {
+        // Quizzen hebben een harde tijdslimiet van 60 seconden; 90 seconden vangt korte verbindingshaperingen op.
+        const cutoff = new Date(Date.now() - 90_000).toISOString();
+        const active = await adminRequest(`topo_quiz_sessions?select=id&finished_at=is.null&created_at=gte.${encodeURIComponent(cutoff)}&expires_at=gt.${encodeURIComponent(new Date().toISOString())}`);
+        output.textContent = String(active.length);
+        output.title = "Actieve, niet-afgeronde quizsessies in de afgelopen 90 seconden";
+      } catch (error) {
+        output.textContent = "—";
+        output.title = "Spelersaantal kon niet worden opgehaald: " + error.message;
+      }
+    }
+    let activePlayerRefresh = null;
     function renderDevTests(rows) {
       lastDevTestRows = rows;
       devTestResults.replaceChildren();
@@ -661,6 +529,9 @@
     async function unlockAdmin() {
       await loadAdminData();
       unlocked = true;
+      await refreshActivePlayerCount();
+      if (activePlayerRefresh) clearInterval(activePlayerRefresh);
+      activePlayerRefresh = setInterval(refreshActivePlayerCount, 15000);
       loadDevQuizFrame();
       authPanel.hidden = true;
       adminContent.hidden = false;
@@ -697,6 +568,8 @@
       }
     });
     async function lockAdmin() {
+      if (activePlayerRefresh) clearInterval(activePlayerRefresh);
+      activePlayerRefresh = null;
       unlocked = false;
       adminAccessToken = null;
       sessionStorage.removeItem("topo-admin-access-token");
