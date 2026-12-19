@@ -1548,6 +1548,7 @@ let devTimerSeconds = 60;
 let devShowCoordinates = false;
 const devParentOrigin = location.origin;
 let timerId = null;
+let autoNextTimerId = null;
 let shotTimerId = null;
 let aimTargetIndex = 0;
 let records = readRecords();
@@ -1770,6 +1771,18 @@ async function submitServerAnswer(answerPayload) {
       feedback.classList.add("wrong");
     } else {
       feedback.textContent = `Goed gedaan! +${result.earned} punten`;
+    }
+    if (!answerPayload.timeout && !devTestMode) {
+      clearTimeout(autoNextTimerId);
+      const answeredQuestionIndex = questionIndex;
+      autoNextTimerId = window.setTimeout(() => {
+        if (!answered || questionIndex !== answeredQuestionIndex) return;
+        if (serverQuizFinished) showResult();
+        else {
+          questionIndex += 1;
+          renderQuestion();
+        }
+      }, 900);
     }
     return result;
   } catch (error) {
@@ -2006,6 +2019,8 @@ function countryFlagImage(country) {
 }
 
 function renderQuestion() {
+  clearTimeout(autoNextTimerId);
+  autoNextTimerId = null;
   const question = roundQuestions[questionIndex];
   answered = false;
   const isMapQuestion = question.type === "map" || question.type === "capital_map";
@@ -2439,6 +2454,8 @@ document.querySelectorAll("[data-area]").forEach((button) => {
 });
 areaSelect.addEventListener("change", () => openModeDialog(areaSelect.value));
 nextButton.addEventListener("click", () => {
+  clearTimeout(autoNextTimerId);
+  autoNextTimerId = null;
   if (nextButton.dataset.restart) {
     startQuiz(activeArea, activeQuizMode);
   } else if (serverQuizFinished) {
