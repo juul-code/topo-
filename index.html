@@ -1867,7 +1867,7 @@ function showResult(reason = "", showCorrectMapLocation = false) {
   feedback.classList.remove("wrong");
   feedback.innerHTML = `<div class="quiz-result-medal">${medal}</div><div class="quiz-result-score">${score}<small>punten verdiend</small></div><p class="quiz-result-message">${reason ? `${reason}<br>` : ""}${message}<br>Reeks: ${bestStreak} goed achter elkaar.</p>${leaderboardEligible ? '<form class="leaderboard-submit"><label>Naam voor het leaderboard<input name="playerName" maxlength="24" value="Speler" required></label><button type="submit">Score opslaan</button></form>' : '<p class="leaderboard-status">Leaderboard niet beschikbaar voor deze oefenstand.</p>'}`;
   if (leaderboardEligible) {
-  const playerNameInput = feedback.querySelector('input[name="playerName"]');  const playerNameInput = feedback.querySelector('input[name="playerName"]');
+  const playerNameInput = feedback.querySelector('input[name="playerName"]');
   try {
     playerNameInput.value = localStorage.getItem(PLAYER_NAME_KEY) || "Speler";
   } catch {
