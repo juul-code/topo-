@@ -114,6 +114,7 @@ type QuizQuestion = {
   topic?: string;
   countryMode?: boolean;
   provinceMode?: boolean;
+  capitalMapMode?: boolean;
 };
 
 function response(data: unknown, status = 200) {
@@ -136,7 +137,7 @@ function publicQuestion(question: QuizQuestion | undefined, area: string) {
   if (!question) return null;
   return {
     id: question.id,
-    type: question.kind === "map" ? "map" : "archery",
+    type: question.kind === "map" ? "map" : question.capitalMapMode ? "capital_map" : "archery",
     question: question.prompt,
     answers: question.kind === "map" ? [] : question.answers,
     hint: question.hint,
@@ -197,12 +198,45 @@ Deno.serve(async (req: Request) => {
         `topo_questions?select=id,kind,prompt,answers,correct_index,hint,country,place,map_x,map_y,topic&area=eq.${encodeURIComponent(area)}&enabled=eq.true`,
       ) as QuizQuestion[];
       let filtered = rows;
+      let capitalMapDeck: QuizQuestion[] = [];
       if (area === "Nederland") {
         if (mode === "province") filtered = rows.filter((q) => q.topic === "province" && q.kind === "map");
-        if (mode === "province_capitals") filtered = rows.filter((q) => (q.topic === "province" && q.kind === "map") || q.topic === "capital");
-        filtered = filtered.map((q) => q.topic === "province" && q.kind === "map"
-          ? { ...q, provinceMode: true, prompt: `Klik op ${q.place} op de kaart.` }
-          : q);
+        if (mode === "province_capitals") {
+          const provinceAndCapitalQuestions = rows.filter((q) => (q.topic === "province" && q.kind === "map") || q.topic === "capital");
+          const cityCoordinates: Record<string, [number, number]> = {
+            "Lelystad": [5.4778, 52.5185],
+            "Leeuwarden": [5.7999, 53.2012],
+            "Arnhem": [5.8987, 51.9851],
+            "Groningen": [6.5665, 53.2194],
+            "Amsterdam": [4.9041, 52.3676],
+            "Den Bosch": [5.3037, 51.6978],
+            "Haarlem": [4.6462, 52.3874],
+            "Middelburg": [3.6136, 51.4988],
+            "Den Haag": [4.3007, 52.0705],
+          };
+          const capitals = provinceAndCapitalQuestions.filter((q) => q.topic === "capital");
+          capitalMapDeck = capitals.flatMap((q) => {
+            const city = q.answers?.[q.correct_index ?? 0];
+            const coordinates = cityCoordinates[city];
+            if (!coordinates) return [];
+            const [longitude, latitude] = coordinates;
+            return [{
+              ...q,
+              capitalMapMode: true,
+              prompt: "Welke stad wordt met de stip aangegeven?",
+              map_x: 120 + (longitude - 3.25) * 200,
+              map_y: 45 + (53.75 - latitude) * 200,
+            }];
+          });
+          filtered = provinceAndCapitalQuestions.map((q) => q.topic === "province" && q.kind === "map"
+            ? { ...q, provinceMode: true, prompt: `Klik op ${q.place} op de kaart.` }
+            : q);
+        }
+        if (mode !== "province_capitals") {
+          filtered = filtered.map((q) => q.topic === "province" && q.kind === "map"
+            ? { ...q, provinceMode: true, prompt: `Klik op ${q.place} op de kaart.` }
+            : q);
+        }
       }
       if (mode === "rivers") filtered = rows.filter((q) => q.topic === "river");
       if (mode === "mountains") filtered = rows.filter((q) => q.topic === "mountain");
@@ -213,7 +247,21 @@ Deno.serve(async (req: Request) => {
         filtered = filtered.filter((q) => q.kind !== "map" || (q.country && COUNTRY_CODE_BY_NAME[q.country]));
         filtered = filtered.map((q) => q.kind === "map" ? { ...q, prompt: `Klik op ${q.country} op de kaart.`, countryMode: true } : q);
       }
-      const deck = shuffle(filtered).slice(0, area === "Nederland" && mode === "province_capitals" ? 21 : 20).map((question) => {
+      let questionsForDeck = shuffle(filtered);
+      if (area === "Nederland" && mode === "province_capitals" && capitalMapDeck.length) {
+        const mapQuestions = shuffle(capitalMapDeck);
+        const interleaved: QuizQuestion[] = [];
+        let mapIndex = 0;
+        questionsForDeck.forEach((question, index) => {
+          interleaved.push(question);
+          if (mapIndex < mapQuestions.length && (index % 2 === 1 || questionsForDeck.length - index <= mapQuestions.length - mapIndex)) {
+            interleaved.push(mapQuestions[mapIndex++]);
+          }
+        });
+        while (mapIndex < mapQuestions.length) interleaved.push(mapQuestions[mapIndex++]);
+        questionsForDeck = interleaved;
+      }
+      const deck = questionsForDeck.slice(0, area === "Nederland" && mode === "province_capitals" ? 30 : 20).map((question) => {
         if (question.kind !== "multiple_choice" || !Array.isArray(question.answers)) return question;
         const correctAnswer = question.answers[question.correct_index ?? 0];
         const answers = shuffle(question.answers);
