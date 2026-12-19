@@ -1773,7 +1773,7 @@ function renderQuestion() {
   const question = roundQuestions[questionIndex];
   answered = false;
   const isMapQuestion = question.type === "map";
-  const isProvinceMapQuestion = Boolean(question.provinceMode);
+  const isProvinceMapQuestion = Boolean(question.provinceMode) || (activeArea === "Nederland" && isMapQuestion && ["province", "province_capitals"].includes(activeQuizMode));
   const isFlagQuestion = activeArea === "Vlaggen";
   arena.classList.toggle("flag-quiz-arena", isFlagQuestion);
   arena.querySelector(".arena-hint").hidden = isFlagQuestion;
