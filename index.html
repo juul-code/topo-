@@ -175,6 +175,22 @@ h1, h2, h3, p { margin-top: 0; }
 .answer-option.target-option:disabled { opacity: 1; }
 .target-board { width: 76px; height: 76px; display: grid; place-items: center; border: 5px solid #f8f2dc; border-radius: 50%; background: repeating-radial-gradient(circle, #f8f2dc 0 8px, #dd7454 9px 16px, #f8f2dc 17px 24px, #457b5a 25px 32px); box-shadow: 0 5px 12px rgba(34,68,42,.25); transition: transform .2s, box-shadow .2s; }
 .target-board > span { width: 13px; height: 13px; border: 3px solid #fff4d6; border-radius: 50%; background: #dd7454; }
+.flag-quiz-arena { min-height: 205px; height: 205px; background: linear-gradient(145deg,#f7faf4,#e8f0e5); }
+.flag-quiz-arena::before, .flag-quiz-arena::after { display:none; }
+.flag-quiz-arena .arena-hint, .flag-quiz-arena .arena-archer { display:none; }
+.flag-quiz-arena .arena-targets { top:50%; transform:translateY(-50%); right:18px; left:18px; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+.answer-option.flag-option { min-height:118px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:9px; padding:12px 5px; border:1px solid #dfe8dc; border-radius:13px; background:#fff; box-shadow:0 3px 10px rgba(37,72,48,.07); color:#294536; text-align:center; }
+.answer-option.flag-option::before { display:none; }
+.answer-option.flag-option:hover:not(:disabled) { border-color:#83a982; background:#f8fbf6; transform:translateY(-3px); }
+.flag-symbol { display:block; font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif; font-size:clamp(38px,5vw,58px); line-height:1.15; filter:drop-shadow(0 2px 2px rgba(0,0,0,.08)); }
+.flag-option.correct { border:2px solid #78a875; background:#eef6eb; }
+.flag-option.incorrect { border:2px solid #e7a18a; background:#fff1eb; }
+@media (max-width:600px) {
+  .flag-quiz-arena { min-height:220px; height:220px; }
+  .flag-quiz-arena .arena-targets { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .answer-option.flag-option { min-height:86px; }
+  .flag-symbol { font-size:46px; }
+}
 .target-option:hover .target-board, .target-option:focus-visible .target-board { transform: scale(1.08); box-shadow: 0 7px 17px rgba(34,68,42,.32); }
 .target-option.correct .target-board { box-shadow: 0 0 0 4px #75ae71, 0 5px 12px rgba(34,68,42,.25); }
 .target-option.incorrect .target-board { filter: grayscale(.5); }
@@ -1716,11 +1732,28 @@ async function handleTimeout() {
   }
 }
 
+const FLAG_COUNTRY_CODES = {
+  "Nederland":"NL","Luxemburg":"LU","Frankrijk":"FR","Rusland":"RU","België":"BE","Duitsland":"DE","Oostenrijk":"AT",
+  "Italië":"IT","Ierland":"IE","Roemenië":"RO","Hongarije":"HU","Mexico":"MX","Bulgarije":"BG","Portugal":"PT",
+  "Spanje":"ES","Colombia":"CO","Peru":"PE","China":"CN","Zuid-Korea":"KR","Japan":"JP","Bangladesh":"BD",
+  "Argentinië":"AR","Brazilië":"BR","Bolivia":"BO","Chili":"CL","Verenigde Staten":"US","Canada":"CA",
+  "Australië":"AU","Denemarken":"DK","Verenigd Koninkrijk":"GB","Liberia":"LR","Maleisië":"MY",
+  "Nieuw-Zeeland":"NZ","Zwitserland":"CH","Noorwegen":"NO","Zweden":"SE","Finland":"FI","Polen":"PL",
+  "Griekenland":"GR","Turkije":"TR","India":"IN","Zuid-Afrika":"ZA","Egypte":"EG","Marokko":"MA"
+};
+function countryFlagEmoji(country) {
+  const code = FLAG_COUNTRY_CODES[country];
+  return code ? String.fromCodePoint(...[...code].map((letter) => 127397 + letter.charCodeAt(0))) : "🏳️";
+}
+
 function renderQuestion() {
   const question = roundQuestions[questionIndex];
   answered = false;
   const isMapQuestion = question.type === "map";
   const isProvinceMapQuestion = Boolean(question.provinceMode);
+  const isFlagQuestion = activeArea === "Vlaggen";
+  arena.classList.toggle("flag-quiz-arena", isFlagQuestion);
+  arena.querySelector(".arena-hint").hidden = isFlagQuestion;
   arena.hidden = isMapQuestion;
   mapArena.hidden = !isMapQuestion;
   const mapView = isProvinceMapQuestion
@@ -1742,7 +1775,7 @@ function renderQuestion() {
   questionTitle.textContent = question.question;
   quizPrompt.textContent = isMapQuestion
     ? (isProvinceMapQuestion ? `Provinciekaart · zoek ${question.place}` : `Kaartvraag · zoek ${question.place} op de kaart`)
-    : `Boogschietvraag · op ontdekking in ${activeArea}`;
+    : isFlagQuestion ? "Vlaggenquiz · kies de juiste vlag" : `Boogschietvraag · op ontdekking in ${activeArea}`;
   areaName.textContent = activeArea.toUpperCase();
   progressLabel.textContent = `Vraag ${questionIndex + 1} van ${quizQuestionTotal}`;
   progressFill.style.width = `${(questionIndex / Math.max(1, quizQuestionTotal)) * 100}%`;
@@ -1765,9 +1798,11 @@ function renderQuestion() {
   question.answers.forEach((answer, index) => {
     const option = document.createElement("button");
     option.type = "button";
-    option.className = "answer-option target-option";
-    option.setAttribute("aria-label", `Doel ${index + 1}: ${answer}`);
-    option.innerHTML = `<span class="target-board" aria-hidden="true"><span></span></span><span class="target-answer">${answer}</span><span class="target-key" aria-hidden="true">${index + 1}</span>`;
+    option.className = isFlagQuestion ? "answer-option flag-option" : "answer-option target-option";
+    option.setAttribute("aria-label", isFlagQuestion ? `Vlag ${index + 1}: ${answer}` : `Doel ${index + 1}: ${answer}`);
+    option.innerHTML = isFlagQuestion
+      ? `<span class="flag-symbol" aria-hidden="true">${countryFlagEmoji(answer)}</span>`
+      : `<span class="target-board" aria-hidden="true"><span></span></span><span class="target-answer">${answer}</span><span class="target-key" aria-hidden="true">${index + 1}</span>`;
     option.addEventListener("click", () => shootAnswer(index, option));
     option.addEventListener("focus", () => {
       aimTargetIndex = index;
@@ -1876,6 +1911,10 @@ function shootAnswer(selected, button) {
   clearInterval(timerId);
   answered = true;
   hintButton.disabled = true;
+  if (activeArea === "Vlaggen") {
+    finishShot(selected, button);
+    return;
+  }
   const arenaRect = arena.getBoundingClientRect();
   const targetRect = button.getBoundingClientRect();
   const svgRect = document.querySelector(".arena-archer").getBoundingClientRect();
