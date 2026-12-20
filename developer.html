@@ -171,6 +171,7 @@
       <button type="button" data-admin-view-button="testing" aria-selected="false">Quiz testen</button>
       <button type="button" data-admin-view-button="questions" aria-selected="false">Vragen beheren</button>
       <button type="button" data-admin-view-button="scores" aria-selected="false">Scores & spelers</button>
+      <button type="button" data-admin-view-button="statistics" aria-selected="false">Statistieken</button>
     </nav>
     <div class="dashboard-grid" aria-label="Kerncijfers">
       <article class="dashboard-card"><span>Actieve vragen</span><strong id="dashboard-question-count">—</strong><small>In de database</small></article>
@@ -262,6 +263,26 @@
       </form>
       <div class="list" id="forbidden-name-list"></div>
     </section></div>
+    <div data-admin-view="statistics" hidden>
+      <section class="panel" aria-labelledby="quiz-statistics-title">
+        <div class="panel-heading">
+          <div><h2 id="quiz-statistics-title">Quizstatistieken</h2><p class="subtle">Bekijk hoeveel vragen er zijn en hoe spelers ze beantwoorden. Antwoorden worden vanaf de invoering bijgehouden.</p></div>
+          <button type="button" id="refresh-quiz-statistics">Vernieuwen</button>
+        </div>
+        <div class="dashboard-grid" id="quiz-statistics-summary">
+          <article class="dashboard-card"><span>Beantwoorde vragen</span><strong id="quiz-stat-total">—</strong><small>Sinds registratie gestart is</small></article>
+          <article class="dashboard-card"><span>Goed beantwoord</span><strong id="quiz-stat-correct">—</strong><small id="quiz-stat-correct-rate">—</small></article>
+          <article class="dashboard-card"><span>Fout beantwoord</span><strong id="quiz-stat-wrong">—</strong><small id="quiz-stat-wrong-rate">—</small></article>
+          <article class="dashboard-card"><span>Vragen in database</span><strong id="quiz-stat-question-total">—</strong><small>Actieve vragen</small></article>
+        </div>
+        <h3>Per onderdeel</h3>
+        <div class="list" id="quiz-stat-area-list"><div class="empty">Statistieken worden geladen…</div></div>
+        <h3 style="margin-top:22px">Vragen die vaak fout gaan</h3>
+        <p class="subtle">Gesorteerd op het aantal foute antwoorden. Alleen vragen met minimaal 3 antwoorden worden getoond.</p>
+        <div class="list" id="quiz-stat-hard-list"><div class="empty">Statistieken worden geladen…</div></div>
+        <p class="dev-output" id="quiz-statistics-status" role="status" aria-live="polite">Nog niet geladen.</p>
+      </section>
+    </div>
 
     </div>
     <section class="panel" id="bug-reports-panel" aria-labelledby="bug-reports-title" hidden>
@@ -520,6 +541,78 @@
         addDevError(error.message, "Dashboard statistieken");
       }
     }
+    async function refreshQuizAnalytics() {
+      const status = document.querySelector("#quiz-statistics-status");
+      const areaList = document.querySelector("#quiz-stat-area-list");
+      const hardList = document.querySelector("#quiz-stat-hard-list");
+      status.textContent = "Statistieken ophalen…";
+      try {
+        const [events, questionRows] = await Promise.all([
+          adminRequest("topo_quiz_answer_events?select=question_id,area,prompt_snapshot,is_correct,answered_at&order=answered_at.desc&limit=10000"),
+          adminRequest("topo_questions?select=id,area&enabled=eq.true")
+        ]);
+        const areas = ["Nederland", "Europa", "De wereld", "Vlaggen"];
+        const total = events.length;
+        const correct = events.filter((item) => item.is_correct).length;
+        const wrong = total - correct;
+        const percent = (value) => total ? Math.round(value / total * 100) + "%" : "0%";
+        document.querySelector("#quiz-stat-total").textContent = total.toLocaleString("nl-NL");
+        document.querySelector("#quiz-stat-correct").textContent = correct.toLocaleString("nl-NL");
+        document.querySelector("#quiz-stat-wrong").textContent = wrong.toLocaleString("nl-NL");
+        document.querySelector("#quiz-stat-correct-rate").textContent = percent(correct) + " van alle antwoorden";
+        document.querySelector("#quiz-stat-wrong-rate").textContent = percent(wrong) + " van alle antwoorden";
+        document.querySelector("#quiz-stat-question-total").textContent = questionRows.length.toLocaleString("nl-NL");
+        areaList.replaceChildren();
+        areas.forEach((area) => {
+          const subset = events.filter((item) => item.area === area);
+          const good = subset.filter((item) => item.is_correct).length;
+          const bad = subset.length - good;
+          const activeQuestions = questionRows.filter((item) => item.area === area).length;
+          const row = document.createElement("article");
+          row.className = "question-row";
+          const title = document.createElement("strong");
+          title.textContent = area;
+          const detail = document.createElement("small");
+          detail.textContent = activeQuestions + " actieve vragen · " + subset.length + " antwoorden · " + good + " goed · " + bad + " fout";
+          row.replaceChildren(title, detail);
+          areaList.append(row);
+        });
+        const byQuestion = new Map();
+        events.forEach((item) => {
+          const key = item.question_id || item.area + "|" + item.prompt_snapshot;
+          const entry = byQuestion.get(key) || { prompt: item.prompt_snapshot || "Vraag zonder tekst", area: item.area, total: 0, wrong: 0 };
+          entry.total += 1;
+          if (!item.is_correct) entry.wrong += 1;
+          byQuestion.set(key, entry);
+        });
+        const difficult = [...byQuestion.values()].filter((item) => item.total >= 3 && item.wrong > 0)
+          .sort((a, b) => b.wrong - a.wrong || (b.wrong / b.total) - (a.wrong / a.total)).slice(0, 10);
+        hardList.replaceChildren();
+        if (!difficult.length) {
+          const empty = document.createElement("div");
+          empty.className = "empty";
+          empty.textContent = "Nog niet genoeg antwoorden om moeilijke vragen te bepalen. Er zijn minimaal 3 antwoorden per vraag nodig.";
+          hardList.append(empty);
+        } else {
+          difficult.forEach((item) => {
+            const row = document.createElement("article");
+            row.className = "question-row";
+            const title = document.createElement("strong");
+            title.textContent = item.prompt;
+            const detail = document.createElement("small");
+            detail.textContent = item.area + " · " + item.wrong + " fout van " + item.total + " antwoorden (" + Math.round(item.wrong / item.total * 100) + "% fout)";
+            row.replaceChildren(title, detail);
+            hardList.append(row);
+          });
+        }
+        status.textContent = "Bijgewerkt. " + total.toLocaleString("nl-NL") + " antwoordregistraties geladen" + (total === 10000 ? " (maximaal 10.000; vernieuw later voor de nieuwste gegevens)." : ".");
+      } catch (error) {
+        status.textContent = "Statistieken konden niet worden geladen: " + (error.message || "onbekende fout");
+        addDevError(status.textContent, "Quizstatistieken");
+      }
+    }
+    document.querySelector("#refresh-quiz-statistics").addEventListener("click", refreshQuizAnalytics);
+
     let activePlayerRefresh = null;
     function renderDevTests(rows) {
       lastDevTestRows = rows;
@@ -1183,6 +1276,7 @@
         button.classList.toggle("primary", selected);
       });
       if (view === "overview") refreshDashboardStats();
+      if (view === "statistics") refreshQuizAnalytics();
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
     adminViewButtons.forEach((button) => button.addEventListener("click", () => selectAdminView(button.dataset.adminViewButton)));
