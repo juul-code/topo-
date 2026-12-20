@@ -1763,14 +1763,14 @@ async function submitServerAnswer(answerPayload) {
       return result;
     }
     if (!result.correct) {
-      const penaltyText = `-${result.penalty} punten`;
+      const penaltyText = activeArea === "Vlaggen" ? "-1 punt" : `-${result.penalty} punten`;
       const countryText = result.wrongCountry ? (roundQuestions[questionIndex]?.provinceMode ? "Je moet binnen de juiste provincie klikken. " : "Je moet binnen het juiste land klikken. ") : "";
       feedback.textContent = answerPayload.timeout
         ? `Tijd om! ${penaltyText}. Het juiste antwoord was ${result.answerText}.`
         : `${countryText}Helaas! ${penaltyText}. Het juiste antwoord was ${result.answerText}.`;
       feedback.classList.add("wrong");
     } else {
-      feedback.textContent = `Goed gedaan! +${result.earned} punten`;
+      feedback.textContent = activeArea === "Vlaggen" ? "Goed gedaan! +1 punt" : `Goed gedaan! +${result.earned} punten`;
     }
     if (!answerPayload.timeout && !devTestMode) {
       clearTimeout(autoNextTimerId);
