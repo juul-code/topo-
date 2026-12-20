@@ -101,6 +101,18 @@
     .dev-test-row[data-state="error"] span { color:#a14f3c; }
     @media (max-width:700px) { .dev-tools-grid { grid-template-columns:1fr; } #dev-quiz-frame { height:520px; } }
 
+    .admin-section-tabs { position:sticky; top:0; z-index:8; display:flex; flex-wrap:wrap; gap:7px; margin:12px 0 14px; padding:9px; border:1px solid var(--line); border-radius:13px; background:#ffffffed; backdrop-filter:blur(12px); box-shadow:0 5px 18px #243c2b0a; }
+    .admin-section-tabs button { flex:1 1 130px; min-height:38px; border:0; background:transparent; color:var(--muted); }
+    .admin-section-tabs button[aria-selected="true"] { background:var(--green); color:#fff; }
+    [data-admin-view][hidden] { display:none !important; }
+    .dashboard-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:11px; margin:12px 0; }
+    .dashboard-card { display:grid; gap:4px; padding:15px 16px; border:1px solid var(--line); border-radius:13px; background:#fff; box-shadow:0 4px 14px #243c2b08; }
+    .dashboard-card span,.dashboard-card small { color:var(--muted); font-size:12px; font-weight:650; }
+    .dashboard-card strong { color:var(--green); font-size:27px; line-height:1.15; font-variant-numeric:tabular-nums; }
+    .dashboard-health { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-top:12px; }
+    .dashboard-health .subtle { margin:4px 0 8px; }
+    #dev-quiz-frame { height:460px; }
+    @media (max-width:760px) { .dashboard-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .dashboard-health { align-items:flex-start; flex-direction:column; } }
     .admin-tabs { display:flex; flex-wrap:wrap; gap:8px; margin:18px 0 6px; }
     .admin-tabs button[aria-selected="true"] { border-color:var(--green); background:var(--green); color:#fff; }
     #bug-reports-panel[hidden], #admin-main-content[hidden] { display:none !important; }
@@ -154,7 +166,24 @@
     </nav>
     <div id="admin-main-content">
 
-    <section class="panel" aria-labelledby="maintenance-title">
+    <nav class="admin-section-tabs" aria-label="Onderdelen van beheer">
+      <button type="button" data-admin-view-button="overview" aria-selected="true">Overzicht</button>
+      <button type="button" data-admin-view-button="testing" aria-selected="false">Quiz testen</button>
+      <button type="button" data-admin-view-button="questions" aria-selected="false">Vragen beheren</button>
+      <button type="button" data-admin-view-button="scores" aria-selected="false">Scores & spelers</button>
+    </nav>
+    <div class="dashboard-grid" aria-label="Kerncijfers">
+      <article class="dashboard-card"><span>Actieve vragen</span><strong id="dashboard-question-count">—</strong><small>In de database</small></article>
+      <article class="dashboard-card"><span>Eigen vragen</span><strong id="dashboard-custom-count">—</strong><small>Door jou toegevoegd</small></article>
+      <article class="dashboard-card"><span>Leaderboard</span><strong id="dashboard-score-count">—</strong><small>Opgeslagen scores</small></article>
+      <article class="dashboard-card"><span>Spelers nu</span><strong id="dashboard-player-count">—</strong><small>Live bijgewerkt</small></article>
+    </div>
+    <div data-admin-view="overview">
+      <section class="panel dashboard-health" aria-labelledby="dashboard-health-title">
+        <div><h2 id="dashboard-health-title">Systeemstatus</h2><p class="subtle">Controleer snel of de database en quizserver bereikbaar zijn.</p><span class="dev-status" id="dashboard-health-status" data-state="idle">Nog niet gecontroleerd</span></div>
+        <button type="button" class="primary" id="dashboard-run-check">Controleer systeem</button>
+      </section>
+      <section class="panel" aria-labelledby="maintenance-title">
       <div class="panel-heading">
         <div><h2 id="maintenance-title">Noodstop website</h2><p class="subtle">Zet de openbare website tijdelijk op zwart bij een bug. Alleen beheerders kunnen dit aanpassen.</p></div>
         <span id="maintenance-status" role="status" aria-live="polite">Status laden…</span>
@@ -166,8 +195,8 @@
       </div>
       <p class="subtle">De wijziging wordt centraal opgeslagen. Bezoekers zien de nieuwe status uiterlijk binnen 10 seconden.</p>
     </section>
-
-    <section class="panel" aria-labelledby="dev-tools-title">
+    </div>
+    <div data-admin-view="testing" hidden><section class="panel" aria-labelledby="dev-tools-title">
       <div class="panel-heading">
         <div><h2 id="dev-tools-title">Quiz test & debug</h2><p class="subtle">Test de echte quiz in een veilige testmodus. Testresultaten veranderen geen highscores of persoonlijke records.</p></div>
         <span class="dev-status" id="supabase-status" data-state="idle">Supabase nog niet gecontroleerd</span>
@@ -200,9 +229,8 @@
         <button type="button" id="dev-clear-errors">Meldingen wissen</button>
       </div>
       <pre class="dev-output" id="dev-error-report">Nog geen fouten verzameld.</pre>
-    </section>
-
-    <section class="panel" aria-labelledby="question-title">
+    </section></div>
+    <div data-admin-view="questions" hidden><section class="panel" aria-labelledby="question-title">
       <div class="panel-heading"><div><h2 id="question-title">Vraag maken</h2><p class="subtle">Een eigen vraag vervangt automatisch een gegenereerde herformulering; de quiz houdt 400 items per gebied.</p></div><button type="button" class="lock-button" id="lock-button">Vergrendelen</button></div>
       <form id="question-form" method="post" onsubmit="return false;">
         <div class="field-grid">
@@ -221,22 +249,19 @@
       <label class="question-search">Vragen zoeken<input id="question-search" type="search" placeholder="Zoek op vraag, antwoord of hint…"></label>
       <div class="list" id="question-list"></div>
       <div class="buttons"><button class="danger" id="reset-questions" type="button">Alle eigen vragen verwijderen</button></div>
-    </section>
-
-    <section class="panel" aria-labelledby="leaderboard-title">
+    </section></div>
+    <div data-admin-view="scores" hidden><section class="panel" aria-labelledby="leaderboard-title">
       <div class="panel-heading"><div><h2 id="leaderboard-title">Leaderboard aanpassen</h2><p class="subtle">Pas namen, gebieden en punten aan. De quizrecords worden daarna bijgewerkt.</p></div><label class="inline-filter">Gebied<select id="leaderboard-filter"><option value="all">Alle gebieden</option><option>Nederland</option><option>Europa</option><option>De wereld</option></select></label></div>
       <div class="list" id="leaderboard-list"></div>
       <div class="buttons"><button class="danger" id="reset-leaderboard" type="button">Leaderboard en records resetten</button></div>
-    </section>
-    
-    <section class="panel" aria-labelledby="forbidden-names-title">
+    </section><section class="panel" aria-labelledby="forbidden-names-title">
       <div class="panel-heading"><div><h2 id="forbidden-names-title">Verboden namen</h2><p class="subtle">Deze namen mogen spelers niet gebruiken op het leaderboard. Hoofdletters en spaties aan het begin/einde maken geen verschil.</p></div></div>
       <form id="forbidden-name-form" class="field-grid" method="post" onsubmit="return false;">
         <label>Naam blokkeren<input id="forbidden-name-input" maxlength="24" required placeholder="Bijvoorbeeld: beheerder"></label>
         <div class="buttons"><button class="primary" type="submit">Naam toevoegen</button></div>
       </form>
       <div class="list" id="forbidden-name-list"></div>
-    </section>
+    </section></div>
 
     </div>
     <section class="panel" id="bug-reports-panel" aria-labelledby="bug-reports-title" hidden>
@@ -322,6 +347,7 @@
       renderScores();
       renderForbiddenNames(forbiddenRows || []);
       renderBugReports(bugReportRows || []);
+      refreshDashboardStats();
     }
     function renderMaintenanceStatus(status) {
       const enabled = Boolean(status?.maintenance_enabled);
@@ -460,10 +486,38 @@
         if (!response.ok) throw new Error(result.error || "Spelersaantal fout (" + response.status + ")");
         if (!Number.isInteger(result.activePlayers)) throw new Error("De server stuurde geen geldig spelersaantal terug.");
         output.textContent = String(result.activePlayers);
+        const dashboardPlayers = document.querySelector("#dashboard-player-count");
+        if (dashboardPlayers) dashboardPlayers.textContent = String(result.activePlayers);
         output.title = "Actieve quizsessies van de afgelopen 2 minuten";
       } catch (error) {
         output.textContent = "Fout";
+        const dashboardPlayers = document.querySelector("#dashboard-player-count");
+        if (dashboardPlayers) dashboardPlayers.textContent = "—";
         output.title = "Spelersaantal kon niet worden opgehaald: " + error.message;
+      }
+    }
+    async function refreshDashboardStats() {
+      const set = (id, value) => { const el = document.querySelector(id); if (el) el.textContent = String(value); };
+      set("#dashboard-custom-count", questions.length);
+      set("#dashboard-score-count", scores.length);
+      try {
+        const areas = ["Nederland", "Europa", "De wereld", "Vlaggen"];
+        const counts = await Promise.all(areas.map(async (area) => {
+          const url = `${SUPABASE_URL}/rest/v1/topo_questions?select=id&area=eq.${encodeURIComponent(area)}&enabled=eq.true`;
+          const response = await fetch(url, {
+            method: "HEAD",
+            headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${adminAccessToken}`, Prefer: "count=exact" }
+          });
+          if (!response.ok) throw new Error(`Vraag telling mislukt voor ${area} (HTTP ${response.status})`);
+          const range = response.headers.get("content-range") || "";
+          const total = Number(range.split("/").pop());
+          if (!Number.isFinite(total)) throw new Error("Database gaf geen exact aantal vragen terug.");
+          return total;
+        }));
+        set("#dashboard-question-count", counts.reduce((sum, count) => sum + count, 0));
+      } catch (error) {
+        set("#dashboard-question-count", "—");
+        addDevError(error.message, "Dashboard statistieken");
       }
     }
     let activePlayerRefresh = null;
@@ -1118,6 +1172,28 @@
     }
     adminTabMain.addEventListener("click", () => selectAdminTab("main"));
     adminTabBugs.addEventListener("click", () => selectAdminTab("bugs"));
+
+    const adminViewButtons = [...document.querySelectorAll("[data-admin-view-button]")];
+    const adminViews = [...document.querySelectorAll("[data-admin-view]")];
+    function selectAdminView(view) {
+      adminViews.forEach((panel) => { panel.hidden = panel.dataset.adminView !== view; });
+      adminViewButtons.forEach((button) => {
+        const selected = button.dataset.adminViewButton === view;
+        button.setAttribute("aria-selected", String(selected));
+        button.classList.toggle("primary", selected);
+      });
+      if (view === "overview") refreshDashboardStats();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    adminViewButtons.forEach((button) => button.addEventListener("click", () => selectAdminView(button.dataset.adminViewButton)));
+    document.querySelector("#dashboard-run-check").addEventListener("click", async () => {
+      const status = document.querySelector("#dashboard-health-status");
+      status.textContent = "Controleren…";
+      status.dataset.state = "idle";
+      const result = await checkDevSupabase();
+      status.textContent = result.ok ? "Database en quizserver werken" : "Controle mislukt";
+      status.dataset.state = result.ok ? "ok" : "error";
+    });
 
     restoreAdminSession();
   </script>
