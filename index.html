@@ -1594,7 +1594,7 @@ function renderLeaderboard() {
       const correct = document.createElement("small");
       correct.className = "leaderboard-detail";
       correct.textContent = Number.isInteger(entry.correct_answers)
-        ? `${entry.correct_answers} van de 10 vlaggen goed`
+        ? `${entry.correct_answers} vlaggen goed`
         : "Aantal goede vlaggen niet beschikbaar voor oude scores";
       details.append(correct);
     }
@@ -2084,8 +2084,8 @@ function renderQuestion() {
         : isProvinceMapQuestion ? `Provinciekaart · zoek ${question.place}` : `Kaartvraag · zoek ${question.place} op de kaart`)
     : isFlagQuestion ? "Vlaggenquiz · kies de juiste vlag" : `Boogschietvraag · op ontdekking in ${activeArea}`;
   areaName.textContent = activeArea.toUpperCase();
-  progressLabel.textContent = `Vraag ${questionIndex + 1} van ${quizQuestionTotal}`;
-  progressFill.style.width = `${(questionIndex / Math.max(1, quizQuestionTotal)) * 100}%`;
+  progressLabel.textContent = isFlagQuestion ? `Vraag ${questionIndex + 1} · ${timeLeft}s` : `Vraag ${questionIndex + 1} van ${quizQuestionTotal}`;
+  progressFill.style.width = isFlagQuestion ? `${((60 - timeLeft) / 60) * 100}%` : `${(questionIndex / Math.max(1, quizQuestionTotal)) * 100}%`;
   feedback.textContent = "";
   feedback.classList.remove("wrong");
   nextButton.disabled = true;
