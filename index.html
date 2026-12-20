@@ -1722,6 +1722,10 @@ function updateGameStats() {
   streakLabel.textContent = `${streak}x`;
   recordLabel.textContent = records[activeArea] || 0;
   timerLabel.textContent = `${Math.max(0, timeLeft)}s`;
+  if (activeArea === "Vlaggen") {
+    progressLabel.textContent = `Vraag ${questionIndex + 1}`;
+    progressFill.style.width = `${((60 - timeLeft) / 60) * 100}%`;
+  }
 }
 
 function startQuestionTimer() {
@@ -2084,7 +2088,7 @@ function renderQuestion() {
         : isProvinceMapQuestion ? `Provinciekaart · zoek ${question.place}` : `Kaartvraag · zoek ${question.place} op de kaart`)
     : isFlagQuestion ? "Vlaggenquiz · kies de juiste vlag" : `Boogschietvraag · op ontdekking in ${activeArea}`;
   areaName.textContent = activeArea.toUpperCase();
-  progressLabel.textContent = isFlagQuestion ? `Vraag ${questionIndex + 1} · ${timeLeft}s` : `Vraag ${questionIndex + 1} van ${quizQuestionTotal}`;
+  progressLabel.textContent = isFlagQuestion ? `Vraag ${questionIndex + 1}` : `Vraag ${questionIndex + 1} van ${quizQuestionTotal}`;
   progressFill.style.width = isFlagQuestion ? `${((60 - timeLeft) / 60) * 100}%` : `${(questionIndex / Math.max(1, quizQuestionTotal)) * 100}%`;
   feedback.textContent = "";
   feedback.classList.remove("wrong");
